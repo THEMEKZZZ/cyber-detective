@@ -16,6 +16,14 @@ function initAudio() {
     AUD.panel = spatialLoop(p(4.2) - .2, 1.4, 2.08, () => { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 50; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 180; const g = AC.createGain(); g.gain.value = .05; o.connect(f); f.connect(g); o.start(); return g });
     // tension drone (director-controlled)
     AUD.tensionG = AC.createGain(); AUD.tensionG.gain.value = 0; AUD.tensionG.connect(MG); for (const [f, t] of [[41, 'sine'], [43.5, 'sine'], [82, 'triangle']]) { const o = AC.createOscillator(); o.type = t; o.frequency.value = f; const g = AC.createGain(); g.gain.value = t === 'sine' ? .5 : .12; o.connect(g); g.connect(AUD.tensionG); o.start() }
+    // room reverb: procedural impulse response on a send from the SFX bus (wet level follows indoor / outdoor / hiding in audioTick)
+    { const n = AC.sampleRate * 1.1 | 0, ir = AC.createBuffer(2, n, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { lp += ((Math.random() * 2 - 1) - lp) * .35; d[i] = lp * Math.pow(1 - i / n, 3.2) * (i < 90 ? i / 90 : 1) } }
+      const cv = AC.createConvolver(); cv.buffer = ir; AUD.rvb = AC.createGain(); AUD.rvb.gain.value = .2; SFX.connect(cv); cv.connect(AUD.rvb); AUD.rvb.connect(MG) }
+    // night crickets: AM-pulsed sine chirps (outside loud, faint through walls, fall silent when the intruder is near)
+    { AUD.crk = AC.createGain(); AUD.crk.gain.value = 0; AUD.crk.connect(AMB);
+      for (const [f, pr, gr, pan] of [[4300, 31, 1.35, -.6], [4750, 27, 1.05, .5], [3950, 35, .8, .1]]) { const o = AC.createOscillator(); o.frequency.value = f; const a = AC.createGain(); a.gain.value = .5; const m = AC.createOscillator(); m.frequency.value = pr; const mg = AC.createGain(); mg.gain.value = .5; m.connect(mg); mg.connect(a.gain);
+        const g = AC.createGain(); g.gain.value = .5; const q = AC.createOscillator(); q.type = 'square'; q.frequency.value = gr; const qg = AC.createGain(); qg.gain.value = .5; q.connect(qg); qg.connect(g.gain);
+        const sp = AC.createStereoPanner ? AC.createStereoPanner() : AC.createGain(); if (sp.pan) sp.pan.value = pan; o.connect(a); a.connect(g); g.connect(sp); sp.connect(AUD.crk); for (const x of [o, m, q]) x.start() } }
     AUD.ok = true; setInterval(ambientEvents, 1000);
   } catch (e) { console.warn('audio', e) }
 }
@@ -24,7 +32,7 @@ function audioTick(dt) { if (!AUD.ok) return; const l = AC.listener, fw = new T.
   if (l.positionX) { l.positionX.value = cam.position.x; l.positionY.value = cam.position.y; l.positionZ.value = cam.position.z; l.forwardX.value = fw.x; l.forwardY.value = fw.y; l.forwardZ.value = fw.z; l.upX.value = up.x; l.upY.value = up.y; l.upZ.value = up.z } else { l.setPosition(cam.position.x, cam.position.y, cam.position.z); l.setOrientation(fw.x, fw.y, fw.z, up.x, up.y, up.z) }
   const pw = S.power ? 1 : 0, sm = (g, v) => g.gain.setTargetAtTime(v, AC.currentTime, .4); for (const h of AUD.hums) sm(h, pw * (h._v ?? (h._v = h.gain.value))); sm(AUD.fridge, pw); sm(AUD.fan, pw); sm(AUD.panel, pw);
   // ducking: ordinary ambience dips as the intruder gets close; drone rises with director tension
-  const near = AI.visible ? cl(1 - Math.hypot(AI.x - P.x, AI.z - P.z) / 14, 0, 1) : 0; sm(AMB, 1 - near * .7 - (S.silence ? .85 : 0)); sm(AUD.tensionG, (S.tension || 0) * .09 * (S.silence ? 0 : 1));
+  const near = AI.visible ? cl(1 - Math.hypot(AI.x - P.x, AI.z - P.z) / 14, 0, 1) : 0; sm(AMB, 1 - near * .7 - (S.silence ? .85 : 0)); sm(AUD.tensionG, (S.tension || 0) * .09 * (S.silence ? 0 : 1)); { const ins = inside(); sm(AUD.rvb, S.hidden ? .05 : ins ? .2 : .05); sm(AUD.crk, (S.mode === 'play' || S.mode === 'intro' ? 1 : 0) * (ins ? .0035 : .014) * (1 - near) * (S.silence ? 0 : 1)) }
   // clock ticks near clocks
   AUD.tk = (AUD.tk || 0) + dt; if (AUD.tk > 1) { AUD.tk = 0; let dmin = 99; for (const c of CLOCKS) { const v = new T.Vector3(); c.hh.getWorldPosition(v); dmin = Math.min(dmin, v.distanceTo(cam.position)) } if (dmin < 6) tone(2400, .015, 'square', .05 * (1 - dmin / 6)) } }
 function ambientEvents() { if (S.mode !== 'play' || !AUD.ok) return; const r = Math.random();
