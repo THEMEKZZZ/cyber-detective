@@ -24,10 +24,12 @@ const postM = new T.ShaderMaterial({ uniforms: { tD: { value: RTM.texture }, t: 
    vec3 col=vec3(texture2D(tD,v+o).r,texture2D(tD,v).g,texture2D(tD,v-o).b);
    col=mix(col,(texture2D(tD,v+vec2(1.5/res.x,0.)).rgb+texture2D(tD,v-vec2(1.5/res.x,0.)).rgb)*.5,.25);
    if(fx>.5){ /* cinematic: soft glow around bright sources (bulbs, screens, torch hotspot) */
+    /* 3 rings x 8 taps, soft-knee bright pass: tight core + wide halo, tinted by the source colour */
     vec3 g=vec3(0.);vec2 px=1./res;
-    for(int i=0;i<8;i++){float a=float(i)*.7854;vec2 dd=vec2(cos(a),sin(a))*px;
-     g+=max(texture2D(tD,v+dd*3.).rgb-.6,0.)+max(texture2D(tD,v+dd*7.).rgb-.6,0.)*.55;}
-    col+=g*.1;}
+    for(int i=0;i<8;i++){float a=float(i)*.7854+.39;vec2 dd=vec2(cos(a),sin(a))*px;
+     vec3 s1=texture2D(tD,v+dd*2.5).rgb,s2=texture2D(tD,v+dd*6.).rgb,s3=texture2D(tD,v+dd*13.).rgb;
+     g+=max(s1-.42,0.)*max(s1-.42,0.)*1.6+max(s2-.42,0.)*max(s2-.42,0.)*1.1+max(s3-.42,0.)*max(s3-.42,0.)*.7;}
+    col+=g*.16;}
    float l=dot(col,LW);col=mix(vec3(l),col,.78)*vec3(1.05,1.,.9);
    float gk=1.;
    if(fx>.5){ /* split-tone (cold shadows, warm lamp light), gentle S-curve, more grain in the dark */

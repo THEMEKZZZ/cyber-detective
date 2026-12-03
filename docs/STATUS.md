@@ -1,6 +1,8 @@
 # Status (2026-12-04)
 
 ## Live
+- `test/` = **V16**: procedural dusk sky shader in `skyDome()` (world.js) — gradient + sunset glow + stratus clouds projected on a cloud plane (no more texture blobs) + sparse stars; bloom widened to 3 rings × 8 taps with soft-knee threshold. Full playthrough 78/78.
+- Next: CC0 textures (Poly Haven / ambientCG) — blocked: those hosts are not on this session's network allowlist.
 - `test/` = **V15**: new cinematic post filter (soft glow around bright sources, cold-shadow/warm-light split-tone, gentle S-curve, darker-scene grain, oval vignette). Menu option ตัวเลือก → ฟิลเตอร์ภาพ (ภาพยนตร์ / คลาสสิก = V14 look), saved in `OPT.fx`. Full playthrough 78/78, no shader errors. Real-GPU look not yet confirmed by owner.
 - `test/` = **V14**: inspector title/description/keys stacked (no overlap), subtitles move to the top while inspecting, PC/CCTV hint moved top-right so it no longer covers the objective (owner's screenshot 8). Full playthrough 78/78; layout checked at 800×450, 1024×600, 1280×720, 1920×1080.
 - Test scripts fixed (URL quoting syntax error; `CHROME_PATH` env for a system Chrome).

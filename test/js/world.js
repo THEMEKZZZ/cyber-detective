@@ -1,10 +1,28 @@
 /* ---------- exterior: quiet American suburb at dusk (ref: purple/orange sky, white siding houses, sidewalks, path lights, power pole) ---------- */
 const EXT = { spots: {}, pathLights: [], streetLamps: [], trees: [], meter: null, poleWire: null };
 function skyDome() { // sky follows the camera and stays inside the 60 m far plane (the old 90 m dome was clipped -> dark circle)
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'), gd = g.createLinearGradient(0, 0, 0, 256);
-  gd.addColorStop(0, '#15112a'); gd.addColorStop(.3, '#2e2346'); gd.addColorStop(.42, '#5a3452'); gd.addColorStop(.49, '#9a5246'); gd.addColorStop(.52, '#3a2630'); gd.addColorStop(1, '#0c0a0e'); g.fillStyle = gd; g.fillRect(0, 0, 1024, 256);
-  for (let i = 0; i < 420; i++) { const x = rr(0, 1024), y = rr(40, 124), r = rr(3, 13); g.fillStyle = `rgba(${200 + rr(0, 55) | 0},${100 + rr(0, 60) | 0},${85 + rr(0, 40) | 0},${rr(.06, .3) * Math.pow(y / 124, 2)})`; g.beginPath(); g.ellipse(x, y, r * 3, r * .6, 0, 0, 7); g.fill() }
-  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; const m = new T.Mesh(new T.SphereGeometry(48, 32, 16), new T.MeshBasicMaterial({ map: t, side: T.BackSide, fog: false, depthWrite: false, depthTest: false }));
+  // procedural dusk sky: gradient + sunset glow + layered stratus clouds projected onto a cloud plane (no texture-stretch blobs) + faint stars
+  const mat = new T.ShaderMaterial({ uniforms: { t: { value: 0 } }, fog: false, depthWrite: false, depthTest: false, side: T.BackSide,
+    vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 vD;uniform float t;
+    float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+1.),f.x),f.y);}
+    float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*ns(p);p=p*2.07+vec2(1.7,9.2);a*=.5;}return s;}
+    void main(){vec3 d=normalize(vD);float y=d.y,hy=clamp(y,0.,1.);
+     vec3 sun=normalize(vec3(-.8,0.,-.6));float sd=max(dot(normalize(vec3(d.x,0.,d.z)+1e-4),sun),0.);
+     vec3 col=mix(vec3(.6,.3,.25),vec3(.2,.13,.27),smoothstep(0.,.22,hy));col=mix(col,vec3(.06,.05,.13),smoothstep(.18,.75,hy));
+     col+=vec3(.85,.42,.22)*pow(sd,5.)*exp(-hy*6.)*.85;
+     if(y>.004){vec2 uv=d.xz/(y+.06);uv=uv*1.7+vec2(t*.012,t*.004);
+      vec2 su=uv*vec2(.35,1.25);float n=fbm(su+fbm(su*.5)*.8);
+      float cov=smoothstep(.34,.68,n),det=fbm(uv*2.6+3.1);
+      float dens=cov*(.45+.55*det)*smoothstep(.004,.1,y)*(1.-smoothstep(.55,1.,hy)*.5);
+      float glow=clamp(.42*exp(-hy*1.8)+.6*pow(sd,1.5)*exp(-hy*1.3),0.,1.);
+      vec3 cl=mix(vec3(.25,.15,.24),vec3(.9,.47,.34),glow);cl*=.62+.55*det;
+      col=mix(col,cl,clamp(dens,0.,.92));
+      vec2 sp=floor(d.xz/(y+.35)*260.);float st=step(.998,hs(sp))*smoothstep(.25,.7,hy)*(1.-cov);col+=vec3(.8,.82,.9)*st*(.4+.6*hs(sp+1.));}
+     else col=mix(vec3(.22,.13,.13),vec3(.05,.04,.05),smoothstep(0.,.12,-y));
+     gl_FragColor=vec4(col,1.);}` });
+  const m = new T.Mesh(new T.SphereGeometry(48, 48, 24), mat); EXT.skyT = mat.uniforms.t;
   m.renderOrder = -10; m.frustumCulled = false; m.userData.dyn = 1; m.onBeforeRender = (r, sc, c2) => m.position.copy(c2.position); scene.add(m); EXT.sky = m;
 }
 const siding = c => M(tex(64, (g, w) => { g.fillStyle = c; g.fillRect(0, 0, w, w); for (let y = 0; y < w; y += 8) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, y, w, 1); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, y + 1, w, 1) } grain(g, w, w, 260); stains(g, w, w, 5) }));
@@ -225,7 +243,7 @@ function buildExterior() {
 }
 function extTick(dt, now) {
   for (const t of EXT.trees) { t.c.rotation.z = Math.sin(now / 1900 + t.ph) * .02; t.c.rotation.x = Math.sin(now / 2300 + t.ph) * .015 }
-  if (EXT.sky) EXT.sky.rotation.y += dt * .002;
+  if (EXT.sky) { EXT.sky.rotation.y += dt * .002; if (EXT.skyT) EXT.skyT.value += dt }
   EXT.streetLamps.forEach((s, i) => { let on = 1; if (i === 0 && S.lampFlicker > 0) on = Math.random() < .5 ? 1 : 0; if (s.L) s.L.intensity = s.base * on; s.lm.color.setHex(on ? 0xffb060 : 0x2a1a0a); if (s.halo) s.halo.visible = !!on });
   for (const k in EXT.spots) { const s = EXT.spots[k]; s.t = Math.max(0, s.t - dt); s.L.intensity = s.t > 0 ? 4.5 : 0; s.lens.material.color.setHex(s.t > 0 ? 0xffffff : 0x202020) }
   for (const b of EXT.pathLights) b.visible = S.power;
