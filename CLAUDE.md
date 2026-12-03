@@ -17,7 +17,7 @@ The owner writes in Thai. Reply in Thai. Keep reports short and honest.
 | `sitemap.xml`, `.nojekyll` | GitHub Pages / SEO. |
 
 ## Test link after every test (owner's standing request)
-After each round of fixes **and** a passing test, copy the game into `test/` (keep the `<meta name="robots" content="noindex">` in `test/index.html`), commit, `git push origin main` and `git push origin main:gh-pages`, then give the owner the clickable link **https://themekzzz.github.io/cyber-detective/test/** (add `?v=<n>` to dodge the cache).
+After each round of fixes **and** a passing test, copy the game into `test/` (keep the `<meta name="robots" content="noindex">` in `test/index.html`), commit, `git push origin main` and `git push origin main:gh-pages`, then give the owner the clickable link **https://themekzzz.github.io/cyber-detective/test/** (add `?v=<n>` to dodge the cache; also stamp `?v=<n>` on the script tags in `test/index.html` and update the green "TEST BUILD V<n>" label in its bottom-left corner).
 `play/` (the released game) changes only when the owner approves a release.
 
 ## Deploying (GitHub Pages)
