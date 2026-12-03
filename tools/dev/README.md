@@ -1,0 +1,3 @@
+# Dev capture scripts
+Small Playwright scripts used during development to grab screenshots of specific views (`cap.js` shots table/sink/car/…, `drive.js` intro wheels + exit door, `phone.js`/`phone2.js` call + message phone, `door.js`, `mic.js`, `gameover.js`).
+They were written for the original sandbox: change `require('/opt/npm-tools/node_modules/playwright')` → `require('playwright')`, drop `executablePath`, and point the URL at your server (they expect the **game folder** served at `http://localhost:8765/index.html`, e.g. `cd test && python3 -m http.server 8765`). Output goes to `/tmp/c_*.jpg`.

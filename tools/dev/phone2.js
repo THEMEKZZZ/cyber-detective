@@ -1,0 +1,10 @@
+const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+(async () => { const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+ const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); const ev = s => p.evaluate(s), sleep = t => p.waitForTimeout(t); const errs = []; p.on('pageerror', e => errs.push(e.message));
+ await p.goto('http://localhost:8765/index.html'); await p.waitForFunction('window.READY', null, { timeout: 150000 }); await ev("OPT.micMode='sim'"); await p.click('#mlist .mi');
+ await ev("INTRO.t=40"); await p.waitForFunction("document.querySelector('#phone').style.display==='flex' && PH.replies.mom", null, { timeout: 400000 }); await sleep(1500); await p.screenshot({ path: '/tmp/c_pa.jpg' });
+ await p.keyboard.press('Digit1'); await sleep(400); await p.screenshot({ path: '/tmp/c_pb.jpg' });
+ await ev('finishIntro(true)'); await sleep(7000); await ev("S.unread.jake=2;phoneHud()"); await p.keyboard.press('KeyP'); await sleep(250); await p.screenshot({ path: '/tmp/c_pc0.jpg' }); await sleep(1500); await p.screenshot({ path: '/tmp/c_pc.jpg' });
+ await ev("PH.thread='jake';PH.typing={jake:1};PH.replies.jake=[['ไหวอยู่','x'],['ไม่ไหวว่ะ','y']];phoneDraw()"); await sleep(1200); await p.screenshot({ path: '/tmp/c_pd.jpg' });
+ await p.keyboard.press('KeyP'); await sleep(150); await p.screenshot({ path: '/tmp/c_pe.jpg' }); await sleep(800); console.log('after close display', await ev("document.querySelector('#phone').style.display"));
+ console.log('errs', errs.slice(0, 3)); await b.close() })();
