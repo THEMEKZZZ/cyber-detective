@@ -1,6 +1,8 @@
-# Status (2026-12-03)
+# Status (2026-12-04)
 
 ## Live
+- `test/` = **V14**: inspector title/description/keys stacked (no overlap), subtitles move to the top while inspecting, PC/CCTV hint moved top-right so it no longer covers the objective (owner's screenshot 8). Full playthrough 78/78; layout checked at 800×450, 1024×600, 1280×720, 1920×1080.
+- Test scripts fixed (URL quoting syntax error; `CHROME_PATH` env for a system Chrome).
 - `test/` = **V13** (V12 + whole phone UI restyled like the call phone: dark device, slide in/out, message bubbles, typing indicator). Full playthrough 78/78. Test link: https://themekzzz.github.io/cyber-detective/test/
 - `gh-pages` = website + game **V9** (verified live).
 - `main` = V9 + the fixes below (**not yet** on `gh-pages`; full playthrough not yet re-run after these fixes).
