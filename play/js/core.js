@@ -14,7 +14,7 @@ const scene = new T.Scene(); scene.background = new T.Color(0x05070a); scene.fog
 const cam = new T.PerspectiveCamera(70, 1, .04, 60); cam.rotation.order = 'YXZ'; scene.add(cam);
 const amb = new T.HemisphereLight(0x3a4048, 0x1a140e, .35); scene.add(amb);
 const moon = new T.DirectionalLight(0x6f86a8, .25); moon.position.set(-12, 14, 18); scene.add(moon);
-const RTM = new T.WebGLRenderTarget(4, 4, { minFilter: T.LinearFilter, magFilter: T.NearestFilter, encoding: T.sRGBEncoding });
+const RTM = new T.WebGLRenderTarget(4, 4, { minFilter: T.LinearFilter, magFilter: T.NearestFilter, encoding: T.sRGBEncoding, stencilBuffer: true }); /* stencil => 24-bit depth (DEPTH24_STENCIL8); the default 16-bit depth z-fought on distant windows, trims and fences */
 const postM = new T.ShaderMaterial({ uniforms: { tD: { value: RTM.texture }, t: { value: 0 }, ca: { value: 1 }, gr: { value: .055 }, res: { value: new T.Vector2(1, 1) } },
   vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader: `uniform sampler2D tD;uniform float t,ca,gr;uniform vec2 res;varying vec2 v;

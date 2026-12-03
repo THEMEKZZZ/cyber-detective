@@ -11,7 +11,7 @@ addEventListener('keydown', e => {
   if (S.ui) { if (e.code === 'Escape' && S.ui === 'wire') $('#wx').click(); if (S.ui === 'note' && (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space')) closeNote(); if (S.ui === 'insp' && (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space')) closeInspect(); return }
   if (S.pc) { pcKey(e); return }
   if (S.hidden) { if (e.code === 'KeyE') exitHide(); return } if (S.seated) { if (e.code === 'Space') { e.preventDefault(); eatStand() } return }
-  if (e.code === 'KeyE' && !S.paused && near) near.act();
+  if (e.code === 'KeyE' && !S.paused && near) { AV.reach = .75; near.act() }
   if (e.code === 'KeyR' && !S.paused && near && near.door) lockToggle(near.door);
   if (e.code === 'KeyF' && !S.paused) { S.flash = !S.flash; tone(1400, .03, 'square', .1); noise(P.x, P.z, plLevel(), .15) }
   if (e.code === 'Escape' && S.noLock) pause(!S.paused);
@@ -124,7 +124,7 @@ function loop(now) {
   lapT += dt; if (lapT > .3 && S.mode === 'play' && plLevel() && roomAt(1, P.x, P.z) === 'bedC' && !S.laptopUnplugged) { lapT = 0; LAPTOP.userData.scr.visible = false; scCam.visible = false; lightBudget(CC[6].position); ren.setRenderTarget(LAPRT); ren.render(scene, CC[6]); LAPTOP.userData.scr.visible = true; scCam.visible = true; ren.setRenderTarget(null) }
   lbT += dt; if (lbT > .25 && camVisible) { lbT = 0; const to = pnow(); drawOV(now); PROF.ov += pnow() - to } dkT += dt; if (S.pc && dkT > .05 && (D.dirty || D.outN < D.out.length || (D.toast && D.toast.t < Date.now() && !D.toastGone) || Math.floor(S.t / 12) !== D.lastMin)) { dkT = 0; D.dirty = 0; D.lastMin = Math.floor(S.t / 12); if (D.toast && D.toast.t < Date.now()) D.toastGone = 1; if (D.outN < D.out.length) D.outN += 1; const td = pnow(); drawDesk(); PROF.desk += pnow() - td; PROF.nd++ }
   const pc = S.pcK > .5; postM.uniforms.t.value = now / 1000; postM.uniforms.ca.value = pc ? .2 : 1; postM.uniforms.gr.value = pc ? .025 : .06;
-  if (S.ui === 'insp') inspectRender(dtr); else { lightBudget(cam.position); const tm = pnow(); ren.setRenderTarget(RTM); ren.render(scene, cam); PROF.main += pnow() - tm; window.RINFO = { calls: ren.info.render.calls, tris: ren.info.render.triangles }; ren.setRenderTarget(null); ren.render(postS, postC) } PROF.f++; PROF.total += pnow() - t0f;
+  if (S.ui === 'insp') inspectRender(dtr); else { lightBudget(cam.position); const tm = pnow(), fp = fpBody(true); ren.setRenderTarget(RTM); ren.render(scene, cam); if (fp) fpBody(false); PROF.main += pnow() - tm; window.RINFO = { calls: ren.info.render.calls, tris: ren.info.render.triangles }; ren.setRenderTarget(null); ren.render(postS, postC) } PROF.f++; PROF.total += pnow() - t0f;
 }
 /* ---------- CRT terminal main menu ---------- */
 const MENU = { items: [['NEW GAME', 'เริ่มเกมใหม่', () => begin('new')], ['CONTINUE', 'เล่นต่อจากที่บันทึกไว้', () => rd('cd4s') && begin('save')], ['OPTIONS', 'ตัวเลือก', () => menuPanel('opt')], ['CREDITS', 'เครดิต', () => menuPanel('cred')], ['QUIT', 'ออกจากเกม', () => menuPanel('quit')]], sel: 0, panel: null };
