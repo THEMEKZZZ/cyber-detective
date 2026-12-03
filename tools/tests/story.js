@@ -2,7 +2,7 @@
 // teleports replace walking between rooms; SIMSTEPS fast-forwards simulation time (AI walking, timers) because SwiftShader runs ~1 fps.
 const { chromium } = require('playwright');
 (async () => {
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+  const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage({ viewport: { width: 800, height: 450 } }); const R = [], errs = [];
   const res = (id, ok, info = '') => { const l = `${ok ? 'PASS' : 'FAIL'}  ${id}  ${info}`; R.push(l); console.log(l) };
   p.on('pageerror', e => errs.push('PAGEERROR ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/404|TUNNEL|ERR_/.test(m.text())) errs.push('ERR ' + m.text()) });
@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
   const stand = async () => { await ev('DBG.S.pcView=0'); await p.keyboard.press('KeyQ'); await waitFor('!DBG.S.pc && DBG.S.pcK<=0.01', 30000); await sleep(400) };
   const SPOIL = /ผู้บุกรุก|ซ่อน|ตำรวจ|ไฟดับ|ฉุกเฉิน|โจร/;
   const objLog = []; const noteObj = async tag => { const o = await obj(); objLog.push(tag + ': ' + o); return o };
-  await p.goto('(process.env.GAME_URL || 'http://localhost:8765/play/index.html')'); await p.waitForFunction('window.READY', null, { timeout: 120000 }); await p.waitForSelector('#mlist .mi');
+  await p.goto(process.env.GAME_URL || 'http://localhost:8765/play/index.html'); await p.waitForFunction('window.READY', null, { timeout: 120000 }); await p.waitForSelector('#mlist .mi');
   await ev("OPT.micMode='sim'"); await p.click('#mlist .mi'); await sleep(1500);
   // 1-3 intro
   res('01 new game starts the driving cinematic', await ev("DBG.S.mode==='intro' && INTRO.phase===0"));
@@ -52,7 +52,7 @@ const { chromium } = require('playwright');
   res('15 case 01 (4 steps) solved through the Cyber Detective UI; step list advances by itself', await ev('!!(DBG.S.done.M02&&DBG.S.done.M06&&DBG.S.done.M07&&DBG.S.done.V1&&DBG.S.done.C1)') && c1a === 'M06' && c1c === 'V1' && wrongV, 'after M02 -> ' + c1a + ', after M07 -> ' + c1c + ', wrong verdict rejected=' + wrongV);
   const tC1 = await ev('DBG.S.t'); res('15b objective moves on as soon as case 01 closes (no timer)', await waitFor("DBG.S.st==='PIZZA_MESSAGE'||DBG.S.st==='PIZZA_BREAK'", 15000), 'sim s after close: ' + ((await ev('DBG.S.t')) - tC1).toFixed(1));
   await waitFor("__ntf.some(t=>t.includes('ริชาร์ด'))", 15000); await shot('16_msg');
-  res('16 employer message arrives as a notification toast -> pizza objective', await ev("__ntf.some(t=>t.includes('ริชาร์ด')&&t.includes('พิซซ่า'))") && await waitFor("DBG.S.st==='PIZZA_BREAK'", 20000) && (await noteObj('PIZZA')).includes('พิซซ่า'), await ev("__ntf.join(' || ')"));
+  res('16 employer message arrives as a notification toast -> pizza objective', await ev("__ntf.some(t=>t.includes('ริชาร์ด')&&t.includes('พิซซ่า'))") && await waitFor("DBG.S.st==='PIZZA_BREAK'", 20000) && await waitFor("document.querySelector('#obj').innerText.includes('พิซซ่า')", 15000) && (await noteObj('PIZZA')).includes('พิซซ่า'), await ev("__ntf.join(' || ')"));
   // 17-23 pizza flow (12 interactions, none skippable)
   await stand(); await click('X').catch(() => { });
   await ev('KIT.open=false'); const f1 = await pressE(11.2, 6.6, 0, -1.57, -0.55); await sleep(1500);
@@ -115,8 +115,8 @@ const { chromium } = require('playwright');
   res('30e panel can no longer be repaired', (await ev('DBG.IT.find(i=>{try{return i.lab().includes("แผงไฟหลัก")}catch(e){return false}}).lab()')).includes('ถูกตัด'));
   const hl = await pressE(1.9, 0.78, 1, 1.57, 0); await waitFor('DBG.S.hidden'); res('31 hide in the wardrobe (first time)', hl === '[E] ซ่อนในตู้เสื้อผ้า' && await ev('DBG.S.hidden'), hl);
   await ev('window.SIMSTEPS=15'); res('32 he enters and searches upstairs/bedroom first', await waitFor("DBG.S.st==='INTRUDER_SEARCHING'", 60000));
-  const visited = new Set(); let dead = false; for (let i = 0; i < 120; i++) { const s = await ev('[DBG.AI.node,DBG.S.st,DBG.S.mode,DBG.AI.st]'); visited.add(s[0]); if (s[2] === 'dead') { dead = true; break } if (s[1] === 'RETURN_TO_COMPUTER') break; if (s[0] === 'bedA' && !visited.has('shotA')) { visited.add('shotA'); await ev('window.SIMSTEPS=1'); await sleep(2500); await shot('32_from_wardrobe'); await ev('window.SIMSTEPS=15') } await sleep(700) }
-  await ev('window.SIMSTEPS=1'); res('33 he searched bedroom + wardrobe, then went downstairs', !dead && ['comp', 'bedA', 'ward'].every(n => visited.has(n)) && (await st()) === 'RETURN_TO_COMPUTER', [...visited].join(',') + ' dead=' + dead);
+  await ev(`(()=>{const A=DBG.AI;let v=A.node;window.__aiv=[v];Object.defineProperty(A,'node',{get(){return v},set(x){v=x;window.__aiv.push(x)},configurable:true})})()`); const visited = new Set(); let dead = false; for (let i = 0; i < 120; i++) { const s = await ev('[DBG.AI.node,DBG.S.st,DBG.S.mode,DBG.AI.st]'); visited.add(s[0]); if (s[2] === 'dead') { dead = true; break } if (s[1] === 'RETURN_TO_COMPUTER') break; if (s[0] === 'bedA' && !visited.has('shotA')) { visited.add('shotA'); await ev('window.SIMSTEPS=1'); await sleep(2500); await shot('32_from_wardrobe'); await ev('window.SIMSTEPS=15') } await sleep(700) }
+  await ev('window.SIMSTEPS=1'); (await ev('window.__aiv')).forEach(n => visited.add(n)); res('33 he searched bedroom + wardrobe, then went downstairs', !dead && ['comp', 'bedA', 'ward'].every(n => visited.has(n)) && (await st()) === 'RETURN_TO_COMPUTER', [...visited].join(',') + ' dead=' + dead);
   res('33b first hide: only two searches upstairs (computer room, bedroom/wardrobe), not the other bedrooms', !['bedB', 'bedC', 'hall_e'].some(n => visited.has(n)), [...visited].join(','));
   if (dead) { console.log(R.join('\n')); console.log('errs', errs); await b.close(); return }
   res('34 checkpoint at RETURN_TO_COMPUTER', await ev("JSON.parse(localStorage.getItem('cd4cp')).st==='RETURN_TO_COMPUTER'"));

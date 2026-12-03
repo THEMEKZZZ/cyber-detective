@@ -1,10 +1,10 @@
 // V8 checks with real input where it matters; screenshots -> evidence/v8_*.jpg
 const { chromium } = require('playwright');
-(async () => { const b = await chromium.launch({ args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required'] });
+(async () => { const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required'] });
  const p = await b.newPage({ viewport: { width: 960, height: 540 } }); const errs=[]; p.on('pageerror', e => errs.push(e.message)); const ev = s => p.evaluate(s), sleep = t => p.waitForTimeout(t), E=(process.env.OUT || 'tools/tests/out') + '/v8_';
  const R=[]; const res=(n,ok,i='')=>{const l=`${ok?'PASS':'FAIL'}  ${n}  ${i}`;R.push(l);console.log(l)}; const shot = n => p.screenshot({ path: E + n + '.jpg', quality: 76 });
  const waitFor = (s, t = 60000) => p.waitForFunction(s, null, { timeout: t, polling: 300 }).then(() => true).catch(() => false);
- await p.goto('(process.env.GAME_URL || 'http://localhost:8765/play/index.html')'); await p.waitForFunction('window.READY', null, { timeout: 120000 }); await ev("OPT.micMode='sim'"); await p.click('#mlist .mi'); await sleep(1500);
+ await p.goto(process.env.GAME_URL || 'http://localhost:8765/play/index.html'); await p.waitForFunction('window.READY', null, { timeout: 120000 }); await ev("OPT.micMode='sim'"); await p.click('#mlist .mi'); await sleep(1500);
  // --- 2.1 car: seated body from outside (spy1), then the exit cutscene
  await ev('INTRO.t=25.4'); await waitFor("INTRO.phase===1 && INTRO.view==='spy1'"); await sleep(2500); await shot('car_spy1');
  const seat = await ev("(()=>{const c=INTRO.car,k=KC.list.find(k=>k.root===AV.root);k.o.updateMatrixWorld(true);c.updateMatrixWorld(true);const mn=[9,9,9],mx=[-9,-9,-9];let low='';k.o.traverse(o=>{if(o.isSkinnedMesh){o.skeleton.bones.forEach(bn=>{if(bn.name!=='Head_end'&&/end|Ctrl|IK|Roll|Heel/.test(bn.name))return;const v=c.worldToLocal(bn.getWorldPosition(new THREE.Vector3()));[v.x,v.y,v.z].forEach((q,i)=>{mn[i]=Math.min(mn[i],q);mx[i]=Math.max(mx[i],q)});if(v.y===mn[1])low=bn.name})}});return JSON.stringify({min:mn.map(v=>+v.toFixed(2)),max:mx.map(v=>+v.toFixed(2)),low})})()");
