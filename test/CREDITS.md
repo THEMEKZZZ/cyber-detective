@@ -40,6 +40,12 @@ All from Poly Haven, CC0 1.0 (public domain). Diffuse maps downloaded at 1K via 
 | tex/planks.jpg | brown_planks_05 (polyhaven.com/a/brown_planks_05) | Neighbour house siding (tinted) |
 | tex/roof.jpg | grey_roof_01 (polyhaven.com/a/grey_roof_01) | Roof shingles |
 | tex/siding.jpg | weathered_plank_siding (polyhaven.com/a/weathered_plank_siding) | Privacy fence boards (rotated) |
+| tex/ph/old_wood_floor_{diff,nor,rough}.jpg | old_wood_floor (polyhaven.com/a/old_wood_floor) | Ground-floor wood floor (PBR: colour 1K, normal + roughness 512 px) |
+| tex/ph/oak_wood_planks_{diff,nor,rough}.jpg | oak_wood_planks (polyhaven.com/a/oak_wood_planks) | Upstairs floor (PBR) |
+| tex/ph/painted_plaster_wall_{diff,nor,rough}.jpg | painted_plaster_wall (polyhaven.com/a/painted_plaster_wall) | Ceilings (PBR) |
+| tex/ph/concrete_floor_worn_001_{diff,nor,rough}.jpg | concrete_floor_worn_001 (polyhaven.com/a/concrete_floor_worn_001) | Sidewalks, stoops, concrete (PBR) |
+| tex/ph/asphalt_02_{diff,nor,rough}.jpg | asphalt_02 (polyhaven.com/a/asphalt_02) | Street (PBR) |
+| tex/ph/leafy_grass_{diff,nor,rough}.jpg | leafy_grass (polyhaven.com/a/leafy_grass) | Lawns (PBR) |
 
 ## Characters
 

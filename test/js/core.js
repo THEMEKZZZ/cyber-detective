@@ -87,6 +87,10 @@ const MAT = {
   fab: M(fabric('#4d5448'), 1), fabR: M(fabric('#6a3a2c'), 1), rug: null, glass: new T.MeshStandardMaterial({ color: 0x6a8a9a, transparent: true, opacity: .18, roughness: .05, depthWrite: false }),
   paper: MC(0xd9d2bf, .9), card: M(tex(64, (g, w) => { g.fillStyle = '#8a6a44'; g.fillRect(0, 0, w, w); g.fillStyle = '#a0814f'; g.fillRect(0, w * .45, w, w * .1); grain(g, w, w, 200) }), 1),
 };
+/* CC0 PBR textures from Poly Haven (tex/ph: 1k colour, 512 normal + roughness). UV unit = 1.5 m, so rep = 1.5 / real size in metres */
+const PHT = {}; function phx(id, rep) { const k = id + rep; if (PHT[k]) return PHT[k]; const L = new T.TextureLoader(), f = s => { const t = L.load('tex/ph/' + id + '_' + s + '.jpg'); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 4; return t }; const o = { map: f('diff'), nor: f('nor'), rough: f('rough') }; o.map.encoding = T.sRGBEncoding; return PHT[k] = o }
+function usePBR(m, id, rep, c, ns = .8) { const o = phx(id, rep); m.map = o.map; m.normalMap = o.nor; m.normalScale.set(ns, ns); m.roughnessMap = o.rough; m.roughness = 1; if (c !== undefined) m.color.setHex(c); m.needsUpdate = true }
+usePBR(MAT.floor, 'old_wood_floor', .5, 0x8a6e58); usePBR(MAT.floorUp, 'oak_wood_planks', 1.25, 0x9a8068); usePBR(MAT.ceil, 'painted_plaster_wall', .75, 0xa8a090, .5);
 /* ---------- geometry helpers ---------- */
 const G = () => new T.Group(), Bx = (w, h, d) => new T.BoxGeometry(w, h, d), Cy = (r, h, n = 12, r2) => new T.CylinderGeometry(r, r2 === undefined ? r : r2, h, n);
 function uvBox(g, w, h, d) { const u = g.attributes.uv, Sx = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let f = 0; f < 6; f++)for (let i = 0; i < 4; i++) { const k = f * 4 + i; u.setXY(k, u.getX(k) * Sx[f][0] / 1.5, u.getY(k) * Sx[f][1] / 1.5) } return g }
