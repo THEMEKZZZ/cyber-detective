@@ -1,6 +1,7 @@
 # Status (2026-12-03)
 
 ## Live
+- `test/` = **V11** (rebuilt car, intruder clothes, first-person legs, 24-bit depth, hallway table, avatar animations). Full playthrough 78/78. Test link: https://themekzzz.github.io/cyber-detective/test/
 - `gh-pages` = website + game **V9** (verified live).
 - `main` = V9 + the fixes below (**not yet** on `gh-pages`; full playthrough not yet re-run after these fixes).
 

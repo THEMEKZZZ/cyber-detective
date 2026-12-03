@@ -15,7 +15,7 @@ function playerCar() { // our own car: detailed front, see-through glass and a f
   const g = G(), paint = MC(0x1c2430, .5, { metalness: .3 }), trim = MC(0x111214, .6), chrome = MC(0xc8ccd0, .2, { metalness: .9 }), rub = MC(0x0c0c0d, .9),
     glass = new T.MeshBasicMaterial({ color: 0x7890a4, transparent: true, opacity: .14, depthWrite: false }), dashM = MC(0x0b0c0e, .9), seatM = fabT('#2c2d33'), plastic = MC(0x24262a, .7);
   // body: the shared old-sedan shell (hollow cabin so the interior shows through the glass)
-  const gl = new T.MeshStandardMaterial({ color: 0x2a3440, roughness: .05, metalness: .85, transparent: true, opacity: .32, depthWrite: false }); { const sd = sedan(0x1c2a36, { hollow: 1, glass: gl }); g.add(sd); g.userData.door = sd.userData.door; g.userData.wheels = sd.userData.wheels } P3(g, Bx(3.2, .03, 1.62), MC(0x16171a, .95), -.3, .31, 0); /* cabin floor/carpet: the hollow shell had none */
+  const gl = new T.MeshStandardMaterial({ color: 0x2a3440, roughness: .05, metalness: .85, transparent: true, opacity: .32, depthWrite: false }); { const sd = sedan(0x1c2a36, { hollow: 1, glass: gl }); g.add(sd); g.userData.door = sd.userData.door } P3(g, Bx(3.2, .03, 1.62), MC(0x16171a, .95), -.3, .31, 0); /* cabin floor/carpet: the hollow shell had none */
   const hm = new T.MeshBasicMaterial({ color: 0xfff4d0 }), tm = new T.MeshBasicMaterial({ color: 0xff2a1a }), am = new T.MeshBasicMaterial({ color: 0xffa020 });
   for (const sz of [-1, 1]) P3(g, Bx(.045, .22, .15), tm, -2.69, .64, sz * .74); // our own tail lamps (they flash when the car locks)
   const pc2 = document.createElement('canvas'); pc2.width = 128; pc2.height = 64; const px = pc2.getContext('2d'); px.fillStyle = '#f2f0e8'; px.fillRect(0, 0, 128, 64); px.fillStyle = '#1a3a8a'; px.font = 'bold 30px monospace'; px.fillText('7KXD412', 6, 44); px.fillStyle = '#b02020'; px.font = '10px sans-serif'; px.fillText('California', 40, 12);
@@ -42,7 +42,7 @@ function playerCar() { // our own car: detailed front, see-through glass and a f
   // lights
   const heads = []; for (const s of [-1, 1]) { const L = new T.SpotLight(0xfff0d0, 3.2, 34, .42, .5, 1.2), tg = new T.Object3D(); L.position.set(2.72, .66, s * .7); tg.position.set(12, -.6, s * .9); g.add(L); g.add(tg); L.target = tg; heads.push(L) }
   const dash = new T.PointLight(0x7aa8ff, .5, 1.6, 2); dash.position.set(.3, 1.08, -.2); g.add(dash);
-  g.traverse(o => o.userData.dyn = 1); scene.add(g); g.userData = { heads, tm, dash, ptex, pc, phone, dyn: 1, door: g.userData.door, wheels: g.userData.wheels }; return g
+  g.traverse(o => o.userData.dyn = 1); scene.add(g); g.userData = { heads, tm, dash, ptex, pc, phone, dyn: 1, door: g.userData.door }; return g
 }
 function drawPhone(state) { const c = INTRO.car.userData.pc, x = c.getContext('2d'); x.fillStyle = '#0a0e14'; x.fillRect(0, 0, 128, 224);
   x.fillStyle = '#cfd8e0'; x.font = '12px sans-serif'; x.textAlign = 'center'; x.fillText('23:58', 64, 18);
@@ -78,7 +78,7 @@ function armPhone(k) { const J = AV.J; if (!J) return; const a = Math.min(1, k),
   J.shR.rotation.x = L(L(-1.05, -1.3, a), -1.85, b); J.shR.rotation.z = L(L(-.25, .05, a), .62, b); J.elR.rotation.x = L(L(-.55, -.15, a), -2.35, b); J.elR.rotation.z = L(0, .2, b) }
 function phoneToHand(on) { const c = INTRO.car, ph = c.userData.phone; if (!ph || !AV.J) return; if (on) { AV.J.handR.add(ph); ph.position.set(0, -.07, .035); ph.rotation.set(0, Math.PI / 2, .2) } else { c.add(ph); ph.position.set(.5, 1.1, -.08); ph.rotation.set(0, 0, -.3) } }
 function introTick(dt) {
-  const I = INTRO, c = I.car; I.t += dt; const [x, z, u] = carPose(I.t); c.position.set(x, 0, z); c.rotation.y = Math.PI + (u > .8 && u < 1 ? Math.sin((u - .8) / .2 * Math.PI) * -.06 : 0); sedRoll(c, (c.rotation.y - Math.PI) * 5); c.updateMatrixWorld(true); // cameras attached to the car must use this frame's pose
+  const I = INTRO, c = I.car; I.t += dt; const [x, z, u] = carPose(I.t); c.position.set(x, 0, z); c.rotation.y = Math.PI + (u > .8 && u < 1 ? Math.sin((u - .8) / .2 * Math.PI) * -.06 : 0); c.updateMatrixWorld(true); // cameras attached to the car must use this frame's pose
   if (I.eng) engineSet(u < 1 ? 1.4 * (1 - u) + .3 : .2);
   // skip (hold Space)
   if (keys.Space && I.phase < 4) { I.skipHold += dt; if (I.skipHold > 1.1) { finishIntro(true); return } } else I.skipHold = Math.max(0, I.skipHold - dt * 2);
@@ -90,7 +90,7 @@ function introTick(dt) {
   if (I.phase === 0) { // the drive: in-car POV -> tracking shot along the pavement -> wide crane as he pulls up
     for (const n of NARR) if (!n.done && I.t >= n[0]) { n.done = 1; subLine('คุณ (ในใจ)', n[1], n[2]) }
     for (const b of SHOT_CUTS) dip = Math.max(dip, 1 - Math.abs(I.t - b) / .45);
-    if (I.t < SHOT_CUTS[0]) { I.view = 'pov'; const e = vtmp.set(-.08, 1.29, -.38).applyMatrix4(c.matrixWorld); cam.position.copy(e); cam.rotation.set(-.06 + Math.sin(I.t * 1.3) * .006, Math.PI / 2 - .05 + Math.sin(I.t * .4) * .04, 0, 'YXZ'); cam.fov = 62 }
+    if (I.t < SHOT_CUTS[0]) { I.view = 'pov'; const e = vtmp.set(-.08, 1.36, -.38).applyMatrix4(c.matrixWorld); cam.position.copy(e); cam.rotation.set(-.06 + Math.sin(I.t * 1.3) * .006, Math.PI / 2 - .05 + Math.sin(I.t * .4) * .04, 0, 'YXZ'); cam.fov = 62 }
     else if (I.t < SHOT_CUTS[1]) { I.view = 'side'; const k = (I.t - SHOT_CUTS[0]) / (SHOT_CUTS[1] - SHOT_CUTS[0]); const tgt = vtmp.set(x - 1.2 - k * 1.2, 1.5, z - 5.6 + k * .8); cam.position.lerp(tgt, I.camInit ? Math.min(1, dt * 3) : 1); I.camInit = 1; cam.lookAt(x - 1.2, .95, z); cam.fov = 50 }
     else { I.view = 'wide'; const k = ss(SHOT_CUTS[1], DRIVE + 1, I.t); cam.position.set(-7 + k * 3.2, 3.4 - k * 1.8, 26.5 - k * 2.6); cam.lookAt(x - .5 + k * .2, .9 + k * .3, z - .8 - k * 1.5); cam.fov = 52 }
     dip = Math.max(dip, 1 - I.t / 1.6); cam.updateProjectionMatrix(); $('#fade').style.transition = 'none'; $('#fade').style.opacity = dip;
@@ -105,7 +105,7 @@ function introTick(dt) {
   if (I.phase >= 5) { spyOverlay(null); return } /* leaving the intro: never re-arm the voyeur overlay */
   spyOverlay(I.view); if (I.view === 'spy1' || I.view === 'spy2') spyCam(I.view, c);
   else if (I.view === 'pass') { const k = Math.min(1, (I.t2 - (I.passT || (I.passT = I.t2))) / 30); const e = vtmp.set(.05 - k * .12, 1.24, .5 - k * .1).applyMatrix4(c.matrixWorld); cam.position.copy(e); const h = new T.Vector3(-.12, 1.32, -.4).applyMatrix4(c.matrixWorld); cam.lookAt(h); if (cam.fov !== 48) { cam.fov = 48; cam.updateProjectionMatrix() } }
-  else { I.view = 'pov'; const seat = vtmp.set(-.08, 1.29, -.38).applyMatrix4(c.matrixWorld); cam.position.copy(seat); const look = I.reach !== undefined && I.reach < 1.6 && I.answering ? Math.sin(Math.min(1, I.reach / 1.2) * Math.PI) : 0;
+  else { I.view = 'pov'; const seat = vtmp.set(-.08, 1.36, -.38).applyMatrix4(c.matrixWorld); cam.position.copy(seat); const look = I.reach !== undefined && I.reach < 1.6 && I.answering ? Math.sin(Math.min(1, I.reach / 1.2) * Math.PI) : 0;
     cam.rotation.set(-.2 + I.lookY - look * .25, Math.PI / 2 - .45 + I.lookX - look * .5, 0, 'YXZ'); if (cam.fov !== 62) { cam.fov = 62; cam.updateProjectionMatrix() } }
   if (I.phase === 1) { if (!I.chatDone) { if (I.t2 > SPY1 + 1.4) chatTick(dt); return } if (I.t2 > 1.0) { I.phase = 2; I.ringT = 0; drawPhone('ring'); callUI('<div class="cn">ริชาร์ด (ผู้ว่าจ้าง)</div><div class="cs">สายเรียกเข้า…</div><div class="ck">[E] รับสาย</div>') } return }
   if (I.phase === 2) { I.ringT -= dt; if (I.ringT <= 0) { ringOnce(); I.ringT = 3; I.ring++ } if (I.ring > 4) answerCall(); return }

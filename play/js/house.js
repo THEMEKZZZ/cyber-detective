@@ -48,11 +48,11 @@ function wall(l, x0, z0, x1, z1, holes = []) {
 const WINDOWS = [];
 /* ---------- doors: panelled leaf, brass knob, hinged + animated, lockable ---------- */
 function dr(l, ax, k, c, open = 0, lock = 0, sgn = -1) {
-  const g = new T.Group(), W = .985, H = 2.135, leaf = G(); g.add(leaf); /* leaf fills the 1.0 x 2.15 wall opening (was .92 x 2.08, which left see-through gaps at the jambs and the head) */
+  const g = new T.Group(), W = .92, H = 2.08, leaf = G(); g.add(leaf);
   P3(leaf, Bx(W, H, .045), MAT.doorM, W / 2, H / 2, 0);
-  for (const sz of [-1, 1]) for (const [py, ph] of [[.56, .72], [1.54, .87]]) for (const px of [.26, .725]) P3(leaf, Bx(.32, ph, .012), MAT.wood, px, py, sz * .027);
-  for (const sz of [-1, 1]) { P3(leaf, Lathe([[0, 0], [.03, 0], [.032, .02], [.012, .03], [.012, .06], [0, .06]], 10), MAT.brass, .885, 1.0, sz * .022, sz * Math.PI / 2); }
-  P3(leaf, Bx(.06, .1, .01), MAT.brass, .885, 1.0, .03); P3(leaf, Bx(.06, .1, .01), MAT.brass, .885, 1.0, -.03);
+  for (const sz of [-1, 1]) for (const [py, ph] of [[.55, .7], [1.5, .85]]) for (const px of [.24, .68]) P3(leaf, Bx(.3, ph, .012), MAT.wood, px, py, sz * .027);
+  for (const sz of [-1, 1]) { P3(leaf, Lathe([[0, 0], [.03, 0], [.032, .02], [.012, .03], [.012, .06], [0, .06]], 10), MAT.brass, .82, 1.0, sz * .022, sz * Math.PI / 2); }
+  P3(leaf, Bx(.06, .1, .01), MAT.brass, .82, 1.0, .03); P3(leaf, Bx(.06, .1, .01), MAT.brass, .82, 1.0, -.03);
   const base = ax === 'x' ? 0 : -Math.PI / 2, y = FY[l];
   if (ax === 'x') g.position.set(c - W / 2, y, k); else g.position.set(k, y, c - W / 2); g.userData.dyn = 1; scene.add(g);
   const cb = ax === 'x' ? col(c - W / 2, c + W / 2, k - .06, k + .06, l) : col(k - .06, k + .06, c - W / 2, c + W / 2, l),

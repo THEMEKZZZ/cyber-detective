@@ -12,7 +12,7 @@ function kcAttach(r, skinPng, tint, ready) { if (!r || !T.FBXLoader) return; kcF
   root.traverse(m => { if (m.isMesh && !layers) layers = m.layers.mask });
   const bb = new T.Box3(); root.traverse(m => { if (m.isMesh && m.visible) bb.expandByObject(m) }); bb.applyMatrix4(rp); h = Math.max(1.6, Math.min(1.95, bb.max.y - bb.min.y));
   const s = h / 376.5; o.scale.setScalar(s); const fwd = J.lids && J.lids[0] ? Math.sign(rel(J.lids[0]).z - rel(J.head).z) || 1 : 1; o.rotation.y = fwd > 0 ? 0 : Math.PI; root.add(o); o.updateMatrixWorld(true);
-  const tex = kcSkin(skinPng);
+  const tex = new T.TextureLoader().load('models/kenney/' + skinPng); tex.encoding = T.sRGBEncoding; tex.flipY = true;
   const mat = new T.MeshStandardMaterial({ map: tex, skinning: true, color: tint, roughness: .85 });
   o.traverse(m => { if (m.isMesh) { m.material = mat; m.frustumCulled = false; m.castShadow = true; m.userData.kc = 1 } if (layers !== null) m.layers.mask = layers; m.userData.dyn = 1 });
   const keep = new Set(); if (J.torch) J.torch.traverse(x => keep.add(x)); root.traverse(m => { if (m.isMesh && !m.userData.kc && !keep.has(m)) m.visible = false });
@@ -31,12 +31,4 @@ function kcSync() { for (const k of KC.list) { if (k.root === AV.root) k.o.visib
   const t = KC.v.copy(k.hipRest).add(k.J.hips.position); t.y -= k.hipY; k.root.localToWorld(t); k.hips.parent.updateMatrixWorld(true); k.hips.position.copy(k.hips.parent.worldToLocal(t)); /* hips follow the rig's hip joint (bob, crouch, sit) in root space */
   for (const e of k.ent) { const Qj = KC.q.copy(rq).multiply(e.j.getWorldQuaternion(KC.q2)); const W = Qj.clone().multiply(e.A).multiply(e.Rb); // target, root space
     const pq = rq.clone().multiply(e.b.parent.getWorldQuaternion(new T.Quaternion())); e.b.quaternion.copy(pq.invert().multiply(W)); e.b.updateMatrixWorld(true) } } }
-/* skin atlas (256 px: hair+face top-left, skin + shoes top-right, shirt bottom-left, jeans bottom-right). The intruder used to be the
-   whole atlas multiplied by near-black, which erased his face and clothes; now only his clothes are re-dyed (charcoal hoodie, black jeans,
-   dark boots) and the face, hands and hair keep their real colours. */
-function kcSkin(v) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.flipY = true; t.anisotropy = 4;
-  const img = new Image(); img.onload = () => { g.drawImage(img, 0, 0, 256, 256); if (v === 'intruder') { g.globalCompositeOperation = 'multiply';
-    g.fillStyle = '#34363c'; g.fillRect(0, 118, 152, 138); g.fillStyle = '#3a3c44'; g.fillRect(152, 176, 104, 80); g.fillStyle = '#2a2622'; g.fillRect(158, 28, 50, 86);
-    g.fillStyle = '#c8b8a8'; g.fillRect(0, 0, 152, 118); g.globalCompositeOperation = 'source-over' } t.needsUpdate = true };
-  img.src = window.KENNEY_SKIN || 'models/kenney/humanMaleA.png'; return t }
-function kcInit() { kcAttach(NPC, 'intruder', 0xa8a6a2); kcAttach(GHOST, 'intruder', 0xa8a6a2); /* intruder: same body, own clothes */ kcAttach({ root: AV.root, J: AV.J }, 'player', 0xffffff) }
+function kcInit() { kcAttach(NPC, 'humanMaleA.png', 0x3a3b42); kcAttach(GHOST, 'humanMaleA.png', 0x3a3b42); /* intruder: same body, darkened */ kcAttach({ root: AV.root, J: AV.J }, 'humanMaleA.png', 0xffffff) }

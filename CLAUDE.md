@@ -9,11 +9,16 @@ The owner writes in Thai. Reply in Thai. Keep reports short and honest.
 ## Repository layout
 | Path | What |
 |---|---|
-| `play/` | **The game.** `play/index.html` + `play/js/*.js`, three.js libs in `play/lib/`, models as base64 JS in `play/models/` (GLB → `glb(name)`, Kenney FBX → `models/kenney/character.js`), textures in `play/tex/`, credits in `play/CREDITS.md`. |
+| `test/` | **Latest tested build** (same layout as `play/`, `noindex`). Public test link: https://themekzzz.github.io/cyber-detective/test/ |
+| `play/` | **The released game** (what the website links to). `play/index.html` + `play/js/*.js`, three.js libs in `play/lib/`, models as base64 JS in `play/models/` (GLB → `glb(name)`, Kenney FBX → `models/kenney/character.js`), textures in `play/tex/`, credits in `play/CREDITS.md`. |
 | `index.html` | Official website (single file: CSS + JS + TH/EN dictionary `translations` near the bottom). Assets in `shots/`, `cctv/`, `video/`. |
 | `cyber-detective-v9.zip` | Downloadable game build linked from the website. Rebuild it from `play/` when the game changes. |
 | `tools/tests/` | Playwright scripts: `story.js` = full scripted playthrough (~78 checks), `v8.js` = targeted checks. |
 | `sitemap.xml`, `.nojekyll` | GitHub Pages / SEO. |
+
+## Test link after every test (owner's standing request)
+After each round of fixes **and** a passing test, copy the game into `test/` (keep the `<meta name="robots" content="noindex">` in `test/index.html`), commit, `git push origin main` and `git push origin main:gh-pages`, then give the owner the clickable link **https://themekzzz.github.io/cyber-detective/test/** (add `?v=<n>` to dodge the cache).
+`play/` (the released game) changes only when the owner approves a release.
 
 ## Deploying (GitHub Pages)
 The live site is **https://themekzzz.github.io/cyber-detective/** and is served from the **`gh-pages` branch** (root).

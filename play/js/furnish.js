@@ -77,9 +77,9 @@ function furnishAll() {
   curtains(U, w => roomAt(U, w.x - (w.alongZ ? .3 : 0), w.z + (w.alongZ ? 0 : .3)) === 'bedB', M(fabric('#5a6470'), 1, { side: T.DoubleSide }));
   /* ===== HALLWAY + LANDING ===== */
   rug(2.6, 4.94, 4.6, .8, U, rugTex('#3a2a20', '#7a5a3a', '#2a2018')); rug(9.6, 4.94, 5.6, .8, U, rugTex('#3a2a20', '#7a5a3a', '#2a2018'));
-  place('side-table', { x: .4, z: 4.94, l: U, h: .7, tint: { '*': WOOD_DK }, cw: .58, cd: .58, ry: PI / 2 }); /* natural proportions (the old x-squash left a 28 cm top the vase hung off) */
-  place('vase_flowers', { x: .33, z: 5.08, l: U, y: .7, h: .26, only: ['Flowers2', 'GlassTransmission'], mat: { GlassTransmission: MC(0xc8c0a8, .25) } });
-  { const f = frame(.18, .24, 'photo'); f.rotation.order = 'YXZ'; f.rotation.x = -.12; F(f, .36, 4.8, PI / 2 - .3, U, 0, 0, .82) } // standing on the tabletop, leaning back on its easel
+  place('side-table', { x: .35, z: 4.94, l: U, h: .7, sx: .5, tint: { '*': WOOD_DK }, cw: .35, cd: .55, ry: PI / 2 });
+  place('vase_flowers', { x: .33, z: 5.05, l: U, y: .7, h: .26, only: ['Flowers2', 'GlassTransmission'], mat: { GlassTransmission: MC(0xc8c0a8, .25) } });
+  F(frame(.18, .24, 'photo'), .3, 4.75, PI / 2 - .3, U, 0, 0, .82);
   for (const [x, z, ry, w, h, k] of [[1.2, p(3.2) + .09, 0, .5, .4, 'paint'], [4.4, p(3.2) + .09, 0, .35, .45, 'photo'], [1.5, p(4.4) - .09, PI, .4, .5, 'photo'], [5.6, p(4.4) - .09, PI, .6, .4, 'paint'], [7.9, p(4.4) - .09, PI, .35, .45, 'photo'], [11.6, p(4.4) - .09, PI, .5, .4, 'paint'], [10.6, p(3.2) + .09, 0, .45, .35, 'photo']]) F(frame(w, h, k), x, z, ry, U, 0, 0, 1.65);
   { const c = clock(.15); F(c, HW - .09, 4.94, -PI / 2, U, 0, 0, 2.0) }
   for (const [x, z, ry] of [[4.9, p(4.4) - .1, PI], [8.4, p(3.2) + .1, 0]]) { const g = G(); P3(g, Bx(.1, .16, .03), MAT.brass); const sm = new T.MeshStandardMaterial({ color: 0xe8d8b0, emissive: 0 }); P3(g, Lathe([[.03, 0], [.07, .1], [.065, .12], [.025, .02]], 10), sm, 0, .05, .1); LMP.push({ l: new T.Object3D(), m: { color: { setHex: v => sm.emissive.setHex(v === 0xffd9a0 ? 0x6a5a30 : 0) } }, on: 1, I: 0 }); F(g, x, z, ry, U, 0, 0, 1.75) }

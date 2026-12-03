@@ -20,17 +20,9 @@ function buildAvatar() {
 }
 /* pose: 'stand' (walk cycle from speed), 'sit' (chair), 'type' (sit + hands on keyboard), 'drive' (sit + hands on wheel), 'eat' */
 function avPose(mode, speed, dt) { const J = AV.J; if (!J) return; AV.ph += dt * speed * 4.2; const ph = AV.ph, sp = Math.min(1, speed / 1.4);
-  const reset = j => j.rotation.set(0, 0, 0); [J.hipL, J.hipR, J.knL, J.knR, J.shL, J.shR, J.elL, J.elR, J.spine, J.neck].forEach(reset); J.hips.rotation.set(0, 0, 0);
-  if (mode === 'stand') { const run = Math.min(1, Math.max(0, (speed - 2.5) / 1.0)), idle = 1 - sp, t = performance.now() / 1000, br = Math.sin(t * 1.6), A = 1 + run * .5, st = AV.stair || 0, s1 = Math.sin(ph);
-    /* walk / run cycle; climbing stairs lifts the swinging leg higher; idle = slow breathing + weight shift */
-    J.hips.position.y = .95 + Math.abs(Math.cos(ph)) * (.03 + .035 * run) * sp - run * .04 + br * .004 * idle; J.hips.rotation.z = Math.sin(t * .7) * .015 * idle;
-    J.hipL.rotation.x = s1 * .5 * sp * A + st * Math.min(0, s1) * .55; J.hipR.rotation.x = -s1 * .5 * sp * A - st * Math.max(0, s1) * .55;
-    J.knL.rotation.x = Math.max(0, -Math.sin(ph - .9)) * (.9 + .5 * run) * sp + st * Math.max(0, -s1) * .7; J.knR.rotation.x = Math.max(0, Math.sin(ph - .9)) * (.9 + .5 * run) * sp + st * Math.max(0, s1) * .7;
-    J.spine.rotation.x = .2 * run + .05 * st + br * .015 * idle; J.spine.rotation.y = -s1 * .06 * sp; // lean into a run, counter-twist against the stride
-    J.shL.rotation.x = -s1 * .4 * sp * A; J.shR.rotation.x = s1 * .4 * sp * A; J.elL.rotation.x = J.elR.rotation.x = -.2 - .2 * sp - .8 * run; J.shL.rotation.z = -.06 - br * .01 * idle; J.shR.rotation.z = .06 + br * .01 * idle;
-    J.neck.rotation.x = Math.max(-.5, Math.min(.6, -(AV.pitch || 0) * .7)) - .2 * run; J.neck.rotation.y = Math.max(-.5, Math.min(.5, (AV.turn || 0) * .12)); // head follows where we look / turn
-    if (AV.reach > 0) { const k = Math.sin(Math.PI * Math.min(1, 1 - AV.reach / .75)); J.shR.rotation.x = J.shR.rotation.x * (1 - k) - 1.15 * k; J.elR.rotation.x = J.elR.rotation.x * (1 - k) - .35 * k; J.shR.rotation.z = .06 - .15 * k; J.spine.rotation.x += .06 * k } // reach for a handle / switch
-    return }
+  const reset = j => j.rotation.set(0, 0, 0); [J.hipL, J.hipR, J.knL, J.knR, J.shL, J.shR, J.elL, J.elR, J.spine, J.neck].forEach(reset);
+  if (mode === 'stand') { J.hips.position.y = .95 + Math.abs(Math.cos(ph)) * .03 * sp; J.hipL.rotation.x = Math.sin(ph) * .5 * sp; J.hipR.rotation.x = -Math.sin(ph) * .5 * sp; J.knL.rotation.x = Math.max(0, -Math.sin(ph - .9)) * .9 * sp; J.knR.rotation.x = Math.max(0, Math.sin(ph - .9)) * .9 * sp;
+    J.shL.rotation.x = -Math.sin(ph) * .4 * sp; J.shR.rotation.x = Math.sin(ph) * .4 * sp; J.elL.rotation.x = J.elR.rotation.x = -.2 - .2 * sp; J.shL.rotation.z = -.06; J.shR.rotation.z = .06; return }
   J.hips.position.y = .5; J.hipL.rotation.x = J.hipR.rotation.x = -1.45; J.knL.rotation.x = J.knR.rotation.x = 1.45; J.hipL.rotation.z = .05; J.hipR.rotation.z = -.05; J.spine.rotation.x = .08;
   if (mode === 'type') { J.shL.rotation.x = J.shR.rotation.x = -.75; J.elL.rotation.x = J.elR.rotation.x = -.9; J.shL.rotation.z = .12; J.shR.rotation.z = -.12; J.neck.rotation.x = .12; const t = performance.now() / 120; J.elL.rotation.x += Math.sin(t) * .03; J.elR.rotation.x += Math.cos(t * 1.3) * .03 }
   else if (mode === 'drive') { J.hips.position.y = .8; J.hipL.rotation.x = J.hipR.rotation.x = -1.5; J.knL.rotation.x = J.knR.rotation.x = .45; J.spine.rotation.x = -.26; J.neck.rotation.x = .1; /* car seat: higher hips, shins tucked back so the feet stay inside the footwell */ J.shL.rotation.x = J.shR.rotation.x = -1.05; J.elL.rotation.x = J.elR.rotation.x = -.55; J.shL.rotation.z = .25; J.shR.rotation.z = -.25 }
@@ -39,19 +31,8 @@ function avPose(mode, speed, dt) { const J = AV.J; if (!J) return; AV.ph += dt *
 /* follow the player each frame */
 function avatarTick(dt) { if (!AV.root) return; const r = AV.root;
   if (S.mode === 'intro') return; // the intro positions the avatar itself
-  if (S.mode !== 'play' || S.hidden || (S.hideAnim > 0 && S.hideAnim < 1)) { r.visible = false; return } r.visible = true; if (r.scale.x !== 1) r.scale.setScalar(1); /* the car seat shrinks him to .78; back to full height on foot */
+  if (S.mode !== 'play' || S.hidden || (S.hideAnim > 0 && S.hideAnim < 1)) { r.visible = false; return } r.visible = true;
   if (S.pc) { r.position.set(DX, FY[1], 7.18); r.rotation.y = Math.PI; avPose('type', 0, dt); return }
   if (S.seated) { r.position.set(9.25, 0, 4.42); r.rotation.y = 0; avPose('eat', 0, dt); return }
   const sp = Math.hypot(P.x - AV.lx, P.z - AV.lz) / Math.max(dt, 1e-3); AV.lx = P.x; AV.lz = P.z;
-  const k = Math.min(1, dt * 8), dy = AV.ly === undefined ? 0 : Math.abs(PY - AV.ly) / Math.max(dt, 1e-3), dyaw = AV.lyaw === undefined ? 0 : Math.atan2(Math.sin(P.yaw - AV.lyaw), Math.cos(P.yaw - AV.lyaw)) / Math.max(dt, 1e-3); AV.ly = PY; AV.lyaw = P.yaw;
-  AV.stair = (AV.stair || 0) + (Math.min(1, dy / .5) - (AV.stair || 0)) * k; AV.turn = (AV.turn || 0) + (dyaw - (AV.turn || 0)) * k; AV.pitch = P.pitch; if (AV.reach > 0) AV.reach -= dt;
   r.position.set(P.x, PY, P.z); r.rotation.y = P.yaw + Math.PI; avPose('stand', Math.min(sp, 4), dt) }
-/* first-person body: the main camera also draws the avatar so looking down shows our own legs and feet. For that one render a clipping
-   plane cuts the body off at the waist (chest, arms and head would sit around the eye and hide the feet); while reaching for a handle the
-   plane rises to the shoulder so the arm shows and the head bones fold away. CCTV / photos still see the whole body. */
-const FPB = { plane: new T.Plane(new T.Vector3(0, -1, 0), 1), mats: null };
-function fpBody(on) { const k = KC.list.find(e => e.root === AV.root); if (!k || !AV.root || !AV.root.visible || S.mode !== 'play' || S.pc || S.seated) return false;
-  if (!FPB.mats) { FPB.mats = new Set(); k.o.traverse(m => { if (m.isMesh) FPB.mats.add(m.material) }); ren.localClippingEnabled = true; k.hb = k.ent.filter(e => /Head|Neck/.test(e.bn)).map(e => e.b) }
-  const reach = AV.reach > 0;
-  if (on) { cam.layers.enable(2); FPB.plane.constant = PY + (reach ? 1.42 : .6); AV.fp = [AV.root.position.x, AV.root.position.z]; AV.root.position.x += Math.sin(P.yaw) * .12; AV.root.position.z += Math.cos(P.yaw) * .12; AV.root.updateMatrixWorld(true); /* eye sits ahead of the torso centre */ FPB.mats.forEach(m => { m.clippingPlanes = [FPB.plane]; m.side = T.DoubleSide }); if (reach) { k.hb.forEach(b => b.scale.setScalar(.001)); k.o.updateMatrixWorld(true) } }
-  else { cam.layers.disable(2); if (AV.fp) { AV.root.position.x = AV.fp[0]; AV.root.position.z = AV.fp[1]; AV.root.updateMatrixWorld(true); AV.fp = null } FPB.mats.forEach(m => { m.clippingPlanes = null; m.side = T.FrontSide }); k.hb.forEach(b => b.scale.setScalar(1)) } return true }
