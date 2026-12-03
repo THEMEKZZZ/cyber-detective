@@ -1,0 +1,22 @@
+# Status (2026-12-03)
+
+## Live
+- `gh-pages` = website + game **V9** (verified live).
+- `main` = V9 + the fixes below (**not yet** on `gh-pages`; full playthrough not yet re-run after these fixes).
+
+## Fixed on main (each checked with screenshots in a headless browser)
+- Doors: leaf now fills the wall opening (no see-through gaps when closed, no gap at the hinge when open).
+- Fridge: Richard's 3D note is attached to the fixed upper (freezer) door, so it no longer floats when the fridge door opens; the old flat note was removed.
+- Note inspector: renders at full resolution (sharp text), lines fit on the sheet, title/description moved below the item.
+- In-car POV: eye height lowered from 1.36 to 1.29 so the roof lining no longer covers the top of the screen.
+- Page can no longer scroll sideways under the HUD (guard in `main.js`).
+
+## Waiting for the owner's details
+- Screenshot 2: player walking past the car in the exit cutscene — unclear whether the bug is the "holding a wheel" look (the car's rear wheel behind him) or the car looking hollow.
+- Screenshot 7: upstairs hallway side table — the photo frame looks like it floats above the table, or the light switch is too high; confirm which.
+- Screenshot 8: objective text cut off at the left edge while using the CCTV monitor — not reproducible at 1280×720; ask for window size / browser zoom.
+
+## Next steps
+1. Get the details above from the owner and fix.
+2. Run `tools/tests/story.js` end to end; fix any FAIL.
+3. Rebuild `cyber-detective-v9.zip` from `play/` (rename if the version changes and update the website link + translations), push `main:gh-pages`, verify the public URL.

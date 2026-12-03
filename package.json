@@ -1,0 +1,11 @@
+{
+  "name": "cyber-detective",
+  "private": true,
+  "description": "CYBER DETECTIVE — Case File 1407: game (play/) and official website",
+  "scripts": {
+    "serve": "python3 -m http.server 8765",
+    "test:story": "node tools/tests/story.js",
+    "test:v8": "node tools/tests/v8.js"
+  },
+  "devDependencies": { "playwright": "^1.48.0" }
+}

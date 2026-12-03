@@ -152,3 +152,5 @@ function boot() {
 window.DBG = { S, get P() { return P }, D, DOORS, IT, COL, ROOMS, AI, MIC, tp: (x, z, l = 0, yaw = 0, pitch = 0) => { P.x = x; P.z = z; PY = FY[l]; P.yaw = yaw; P.pitch = pitch }, get PY() { return PY }, near: () => near && near.lab(), act: () => near && near.act(), vc: (x, y) => { VC.x = x; VC.y = y }, keys, renderInfo: () => ren.info.render, mem: () => ren.info.memory };
 window.DBGLOG = [];
 boot();
+/* the game is a fixed full-screen view: if anything ever scrolls the page (e.g. focus on an off-screen element), snap it back so the HUD is never cut off at the edge */
+addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0) }, { passive: true });
