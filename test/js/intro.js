@@ -57,7 +57,18 @@ function ringOnce() { // North-American ring cadence (440 + 480 Hz), as heard th
 function phoneVoice(sec, who) { if (!AC) return; // the employer is only a muffled voice in the phone; the player's own lines are silent (subtitled)
   if (who !== 'ริชาร์ด') return; const t0 = AC.currentTime, s = AC.createBufferSource(); s.buffer = NOISEBUF; s.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 3; const g = AC.createGain(); g.gain.value = 0;
   s.connect(bp); bp.connect(g); g.connect(SFX); s.start(t0); for (let t = 0; t < sec - .3; t += .11) { const on = Math.random() < .78 ? .05 + Math.random() * .06 : 0; g.gain.setTargetAtTime(on, t0 + t, .03); bp.frequency.setTargetAtTime(600 + Math.random() * 900, t0 + t, .05) } g.gain.setTargetAtTime(0, t0 + sec - .3, .05); s.stop(t0 + sec) }
-function callUI(html) { const el = $('#call'); if (!html) { el.style.display = 'none'; return } el.innerHTML = html; el.style.display = 'block' }
+/* incoming-call phone: slides up from the corner, vibrates with each ring, pulsing avatar + bouncing answer button;
+   answered -> live timer + voice waveform; hung up -> greyed, slides away. callUI(state, name, extra): 'ring' | 'talk' | 'end' | null */
+const CALLUI = { tm: null, t0: 0 };
+function callUI(st, name = 'ริชาร์ด (ผู้ว่าจ้าง)', extra = '') { const el = $('#call'); clearInterval(CALLUI.tm);
+  if (!st) { el.className = el.className.replace(/\bon\b/, ''); return }
+  const ph = '<svg viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>';
+  if (!el.querySelector('.cv')) el.innerHTML = '<div class="cv"><div class="sc"><div class="tb"><span>21:47</span><span>▮▮▮ 4G</span></div><div class="av">R</div><div class="cn"></div><div class="cs"></div><div class="wv"><b></b><b></b><b></b><b></b><b></b></div><div class="bt"><div class="no"><span>' + ph + '</span>ปฏิเสธ</div><div class="ok"><span>' + ph + '</span><b>[E] รับสาย</b></div></div></div></div>';
+  el.querySelector('.cn').textContent = name; const cs = el.querySelector('.cs'), fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  if (st === 'ring') cs.innerHTML = 'สายเรียกเข้า<span class="dots"><i>.</i><i>.</i><i>.</i></span>';
+  if (st === 'talk') { CALLUI.t0 = performance.now(); const up = () => cs.textContent = 'กำลังสนทนา · ' + fmt((performance.now() - CALLUI.t0) / 1000); up(); CALLUI.tm = setInterval(up, 500) }
+  if (st === 'end') cs.textContent = 'วางสายแล้ว' + (extra ? ' · ' + extra : '');
+  el.className = st + ' on'; el.offsetWidth }
 function startIntro() {
   if (!INTRO.car) INTRO.car = playerCar(); NARR.forEach(n => n.done = 0); Object.assign(INTRO, { arm: 0, view: 'pov', reach: undefined, answering: 0, inHand: 0, dipT: 0, swap: null, passT: 0, camInit: 0, t3: 0, shut: 0, beep: 0, t: 0, phase: 0, ring: 0, answered: 0, line: -1, lineT: 0, skipHold: 0, done: 0, lookX: 0, lookY: 0 });
   S.mode = 'intro'; S.intro = 1; $('#hud').style.display = 'none'; $('#cr').style.display = 'none'; $('#skip').style.display = 'block'; $('#skip').innerHTML = 'กด <b>Space</b> ค้างไว้เพื่อข้าม<i></i>';
@@ -107,12 +118,12 @@ function introTick(dt) {
   else if (I.view === 'pass') { const k = Math.min(1, (I.t2 - (I.passT || (I.passT = I.t2))) / 30); const e = vtmp.set(.05 - k * .12, 1.24, .5 - k * .1).applyMatrix4(c.matrixWorld); cam.position.copy(e); const h = new T.Vector3(-.12, 1.32, -.4).applyMatrix4(c.matrixWorld); cam.lookAt(h); if (cam.fov !== 48) { cam.fov = 48; cam.updateProjectionMatrix() } }
   else { I.view = 'pov'; const seat = vtmp.set(-.08, 1.29, -.38).applyMatrix4(c.matrixWorld); cam.position.copy(seat); const look = I.reach !== undefined && I.reach < 1.6 && I.answering ? Math.sin(Math.min(1, I.reach / 1.2) * Math.PI) : 0;
     cam.rotation.set(-.2 + I.lookY - look * .25, Math.PI / 2 - .45 + I.lookX - look * .5, 0, 'YXZ'); if (cam.fov !== 62) { cam.fov = 62; cam.updateProjectionMatrix() } }
-  if (I.phase === 1) { if (!I.chatDone) { if (I.t2 > SPY1 + 1.4) chatTick(dt); return } if (I.t2 > 1.0) { I.phase = 2; I.ringT = 0; drawPhone('ring'); callUI('<div class="cn">ริชาร์ด (ผู้ว่าจ้าง)</div><div class="cs">สายเรียกเข้า…</div><div class="ck">[E] รับสาย</div>') } return }
+  if (I.phase === 1) { if (!I.chatDone) { if (I.t2 > SPY1 + 1.4) chatTick(dt); return } if (I.t2 > 1.0) { I.phase = 2; I.ringT = 0; drawPhone('ring'); callUI('ring') } return }
   if (I.phase === 2) { I.ringT -= dt; if (I.ringT <= 0) { ringOnce(); I.ringT = 3; I.ring++ } if (I.ring > 4) answerCall(); return }
-  if (I.phase === 3) { if (I.reach < 1.6) return; I.lineT -= dt; if (I.lineT <= 0) { I.line++; if (I.line >= CALL.length) { I.phase = 4; drawPhone('end'); tone(480, .25, 'sine', .06); tone(620, .25, 'sine', .06, .3); I.reach = 0; I.answering = 0; callUI('<div class="cn">ริชาร์ด</div><div class="cs">วางสายแล้ว · 0:' + String(Math.round(CALL.reduce((a, l) => a + l[2], 0))).padStart(2, '0') + '</div>'); setTimeout(() => { callUI(null); if (S.mode === 'intro') { sub(''); $('#hint').textContent = '[E] ลงจากรถ'; $('#hint').style.display = 'block' } }, 2000); sub(''); return }
+  if (I.phase === 3) { if (I.reach < 1.6) return; I.lineT -= dt; if (I.lineT <= 0) { I.line++; if (I.line >= CALL.length) { I.phase = 4; drawPhone('end'); tone(480, .25, 'sine', .06); tone(620, .25, 'sine', .06, .3); I.reach = 0; I.answering = 0; callUI('end', 'ริชาร์ด (ผู้ว่าจ้าง)', $('#call .cs').textContent.split('· ')[1] || ''); setTimeout(() => { callUI(null); if (S.mode === 'intro') { sub(''); $('#hint').textContent = '[E] ลงจากรถ'; $('#hint').style.display = 'block' } }, 2000); sub(''); return }
       const [who, txt, sec] = CALL[I.line]; I.lineT = sec; phoneVoice(sec, who); subLine(who, txt, sec) } }
 }
-function answerCall() { if (INTRO.phase !== 2) return; INTRO.phase = 3; S.st = 'EMPLOYER_CALL'; INTRO.lineT = 1.0; INTRO.reach = 0; INTRO.answering = 1; INTRO.inHand = 0; drawPhone('call'); tone(900, .06, 'sine', .05); callUI('<div class="cn">ริชาร์ด (ผู้ว่าจ้าง)</div><div class="cs">กำลังสนทนา</div>') }
+function answerCall() { if (INTRO.phase !== 2) return; INTRO.phase = 3; S.st = 'EMPLOYER_CALL'; INTRO.lineT = 1.0; INTRO.reach = 0; INTRO.answering = 1; INTRO.inHand = 0; drawPhone('call'); tone(900, .06, 'sine', .05); callUI('talk') }
 function introKey(e) { if (INTRO.phase === 1 && INTRO.chat && /^Digit[12]$/.test(e.code)) { chatPick(+e.code.slice(5)); return } if (e.code !== 'KeyE' && e.code !== 'Enter') return; if (INTRO.phase === 2) answerCall(); else if (INTRO.phase === 4) finishIntro(false) }
 function introLook(e) { if (S.mode !== 'intro' || INTRO.phase < 1) return; if (locked || S.noLock) { const k = .0006 * OPT.sens; INTRO.lookX = cl(INTRO.lookX - e.movementX * k, -1.4, 1.1); INTRO.lookY = cl(INTRO.lookY - e.movementY * k, -.5, .4) } }
 addEventListener('mousemove', introLook);

@@ -46,12 +46,11 @@ function avatarTick(dt) { if (!AV.root) return; const r = AV.root;
   const k = Math.min(1, dt * 8), dy = AV.ly === undefined ? 0 : Math.abs(PY - AV.ly) / Math.max(dt, 1e-3), dyaw = AV.lyaw === undefined ? 0 : Math.atan2(Math.sin(P.yaw - AV.lyaw), Math.cos(P.yaw - AV.lyaw)) / Math.max(dt, 1e-3); AV.ly = PY; AV.lyaw = P.yaw;
   AV.stair = (AV.stair || 0) + (Math.min(1, dy / .5) - (AV.stair || 0)) * k; AV.turn = (AV.turn || 0) + (dyaw - (AV.turn || 0)) * k; AV.pitch = P.pitch; if (AV.reach > 0) AV.reach -= dt;
   r.position.set(P.x, PY, P.z); r.rotation.y = P.yaw + Math.PI; avPose('stand', Math.min(sp, 4), dt) }
-/* first-person body: the main camera also draws the avatar so looking down shows our own legs and feet. For that one render a clipping
-   plane cuts the body off at the waist (chest, arms and head would sit around the eye and hide the feet); while reaching for a handle the
-   plane rises to the shoulder so the arm shows and the head bones fold away. CCTV / photos still see the whole body. */
-const FPB = { plane: new T.Plane(new T.Vector3(0, -1, 0), 1), mats: null };
-function fpBody(on) { const k = KC.list.find(e => e.root === AV.root); if (!k || !AV.root || !AV.root.visible || S.mode !== 'play' || S.pc || S.seated) return false;
-  if (!FPB.mats) { FPB.mats = new Set(); k.o.traverse(m => { if (m.isMesh) FPB.mats.add(m.material) }); ren.localClippingEnabled = true; k.hb = k.ent.filter(e => /Head|Neck/.test(e.bn)).map(e => e.b) }
-  const reach = AV.reach > 0;
-  if (on) { cam.layers.enable(2); FPB.plane.constant = PY + (reach ? 1.42 : .6); AV.fp = [AV.root.position.x, AV.root.position.z]; AV.root.position.x += Math.sin(P.yaw) * .12; AV.root.position.z += Math.cos(P.yaw) * .12; AV.root.updateMatrixWorld(true); /* eye sits ahead of the torso centre */ FPB.mats.forEach(m => { m.clippingPlanes = [FPB.plane]; m.side = T.DoubleSide }); if (reach) { k.hb.forEach(b => b.scale.setScalar(.001)); k.o.updateMatrixWorld(true) } }
-  else { cam.layers.disable(2); if (AV.fp) { AV.root.position.x = AV.fp[0]; AV.root.position.z = AV.fp[1]; AV.root.updateMatrixWorld(true); AV.fp = null } FPB.mats.forEach(m => { m.clippingPlanes = null; m.side = T.FrontSide }); k.hb.forEach(b => b.scale.setScalar(1)) } return true }
+/* first-person body: the main camera also draws the avatar, so looking down shows our own chest, belly, arms, legs and feet.
+   For that one render only: head + neck bones fold away (no skull around the eye), the body sits a little behind the eye and the
+   upper body leans back a touch so the chest does not hide the feet. CCTV / photos keep the normal full pose. */
+const FPB = { lean: .32, back: .14 };
+function fpBody(on) { const k = KC.list.find(e => e.root === AV.root); if (!k || !AV.root || !AV.root.visible || S.mode !== 'play' || S.pc || S.seated || !AV.J) return false;
+  if (!k.hb) k.hb = k.ent.filter(e => /Head|Neck/.test(e.bn)).map(e => e.b); const lean = AV.reach > 0 ? FPB.lean * .4 : FPB.lean;
+  if (on) { cam.layers.enable(2); AV.fp = [AV.root.position.x, AV.root.position.z, lean]; AV.root.position.x += Math.sin(P.yaw) * FPB.back; AV.root.position.z += Math.cos(P.yaw) * FPB.back; AV.J.spine.rotation.x -= lean; AV.root.updateMatrixWorld(true); kcSync(); k.hb.forEach(b => { b.scale.setScalar(.001); b.updateMatrixWorld(true) }) }
+  else { cam.layers.disable(2); k.hb.forEach(b => b.scale.setScalar(1)); if (AV.fp) { AV.root.position.x = AV.fp[0]; AV.root.position.z = AV.fp[1]; AV.J.spine.rotation.x += AV.fp[2]; AV.fp = null; AV.root.updateMatrixWorld(true); kcSync() } } return true }

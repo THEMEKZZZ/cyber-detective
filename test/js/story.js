@@ -98,7 +98,7 @@ window.onCamSel = i => { if (OUT_CAMS.includes(i) && stIs('CCTV_INVESTIGATION'))
 window.onReport = k => { S.suspect = k; S.reportSent = 1; toast('บันทึกรายงานแล้ว ระบบจะแนบไปกับการแจ้งเหตุ') };
 window.onPowerRestored = () => { };
 function phoneMsg(who, txt) { tone(1320, .07, 'sine', .06); tone(1760, .09, 'sine', .06, .1); burst(160, 90, .35, .12, 'lowpass', 1, null, .25); // buzz
-  callUI('<div class="cn">ข้อความใหม่ · ' + who + '</div><div class="cm"></div>'); $('#call .cm').textContent = txt; clearTimeout(phoneMsg.t); phoneMsg.t = setTimeout(() => callUI(null), 11000) }
+  const el = $('#msgc'); el.innerHTML = '<div class="cn"></div><div class="cm"></div>'; el.querySelector('.cn').textContent = 'ข้อความใหม่ · ' + who; el.querySelector('.cm').textContent = txt; el.style.display = 'block'; clearTimeout(phoneMsg.t); phoneMsg.t = setTimeout(() => el.style.display = 'none', 11000) }
 /* ---------- SUSPICIOUS_EMAIL / CCTV_INVESTIGATION: evidence that ties back to the real house ---------- */
 function newMails() { if (S.mailOn.sus) return;  snapPhoto('mail', [-5, 2.6, 24], [2.0, 4.6, 9.75], { fov: 34, stamp: 1 }); S.mailOn.sus = 1; tone(880, .08, 'sine', .07); tone(1320, .1, 'sine', .07, .12); toast('อีเมลใหม่ (2)'); D.dirty = 1 }
 function cameraUploads() { snapPhoto('up1', CAMS[0][1], CAMS[0][2], { fov: 80, cctv: 'CAM 1  หน้าบ้าน', figure: [16, 0, 22.2], figYaw: Math.atan2(3.7 - 16, 9 - 22.2) }); if (!PHOTO.up2) snapEating(); S.uploads = 1; toast('มีโฟลเดอร์ใหม่ใน "ไฟล์": Camera Uploads'); D.dirty = 1; after(25, () => msgPush('unknown', 'ไฟห้องครัวสวยดีนะ'), 'msg') }
