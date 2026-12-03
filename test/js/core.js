@@ -15,15 +15,29 @@ const cam = new T.PerspectiveCamera(70, 1, .04, 60); cam.rotation.order = 'YXZ';
 const amb = new T.HemisphereLight(0x3a4048, 0x1a140e, .35); scene.add(amb);
 const moon = new T.DirectionalLight(0x6f86a8, .25); moon.position.set(-12, 14, 18); scene.add(moon);
 const RTM = new T.WebGLRenderTarget(4, 4, { minFilter: T.LinearFilter, magFilter: T.NearestFilter, encoding: T.sRGBEncoding, stencilBuffer: true }); /* stencil => 24-bit depth (DEPTH24_STENCIL8); the default 16-bit depth z-fought on distant windows, trims and fences */
-const postM = new T.ShaderMaterial({ uniforms: { tD: { value: RTM.texture }, t: { value: 0 }, ca: { value: 1 }, gr: { value: .055 }, res: { value: new T.Vector2(1, 1) } },
+const postM = new T.ShaderMaterial({ uniforms: { tD: { value: RTM.texture }, t: { value: 0 }, ca: { value: 1 }, gr: { value: .055 }, fx: { value: OPT.fx === 0 ? 0 : 1 }, res: { value: new T.Vector2(1, 1) } },
   vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: `uniform sampler2D tD;uniform float t,ca,gr;uniform vec2 res;varying vec2 v;
+  fragmentShader: `uniform sampler2D tD;uniform float t,ca,gr,fx;uniform vec2 res;varying vec2 v;
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+t*61.7)*43758.5453);}
+  const vec3 LW=vec3(.299,.587,.114);
   void main(){vec2 c=v-.5;float d=dot(c,c);vec2 o=c*d*.012*ca;
    vec3 col=vec3(texture2D(tD,v+o).r,texture2D(tD,v).g,texture2D(tD,v-o).b);
    col=mix(col,(texture2D(tD,v+vec2(1.5/res.x,0.)).rgb+texture2D(tD,v-vec2(1.5/res.x,0.)).rgb)*.5,.25);
-   float l=dot(col,vec3(.299,.587,.114));col=mix(vec3(l),col,.78)*vec3(1.05,1.,.9);
-   col+=(h(v*res)-.5)*gr;col*=.96+.04*sin(v.y*res.y*3.14159);col*=1.-d*1.25;
+   if(fx>.5){ /* cinematic: soft glow around bright sources (bulbs, screens, torch hotspot) */
+    vec3 g=vec3(0.);vec2 px=1./res;
+    for(int i=0;i<8;i++){float a=float(i)*.7854;vec2 dd=vec2(cos(a),sin(a))*px;
+     g+=max(texture2D(tD,v+dd*3.).rgb-.6,0.)+max(texture2D(tD,v+dd*7.).rgb-.6,0.)*.55;}
+    col+=g*.1;}
+   float l=dot(col,LW);col=mix(vec3(l),col,.78)*vec3(1.05,1.,.9);
+   float gk=1.;
+   if(fx>.5){ /* split-tone (cold shadows, warm lamp light), gentle S-curve, more grain in the dark */
+    float L=dot(col,LW);
+    col*=mix(vec3(1.),vec3(.84,.97,1.1),(1.-smoothstep(0.,.42,L))*.65);
+    col*=mix(vec3(1.),vec3(1.07,1.,.88),smoothstep(.42,1.,L)*.5);
+    col=clamp(col,0.,1.);col=mix(col,col*col*(3.-2.*col),.38);
+    gk=1.45-L;}
+   col+=(h(v*res)-.5)*gr*gk;col*=.96+.04*sin(v.y*res.y*3.14159);
+   vec2 cv=c*vec2(1.,mix(1.,1.18,fx));col*=1.-dot(cv,cv)*mix(1.25,1.7,fx);
    gl_FragColor=vec4(col,1.);}`, depthTest: false, depthWrite: false });
 const postS = new T.Scene(), postC = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); postS.add(new T.Mesh(new T.PlaneGeometry(2, 2), postM));
 let RS = OPT.res;
