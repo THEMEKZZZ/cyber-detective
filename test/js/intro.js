@@ -63,12 +63,12 @@ const CALLUI = { tm: null, t0: 0 };
 function callUI(st, name = 'ริชาร์ด (ผู้ว่าจ้าง)', extra = '') { const el = $('#call'); clearInterval(CALLUI.tm);
   if (!st) { el.className = el.className.replace(/\bon\b/, ''); return }
   const ph = '<svg viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>';
-  if (!el.querySelector('.cv')) el.innerHTML = '<div class="cv"><div class="sc"><div class="tb"><span>21:47</span><span>▮▮▮ 4G</span></div><div class="av">R</div><div class="cn"></div><div class="cs"></div><div class="wv"><b></b><b></b><b></b><b></b><b></b></div><div class="bt"><div class="no"><span>' + ph + '</span>ปฏิเสธ</div><div class="ok"><span>' + ph + '</span><b>[E] รับสาย</b></div></div></div></div>';
+  if (!el.querySelector('.cv')) el.innerHTML = '<div class="cv"><div class="sc"><div class="tb"><span>21:47</span><span>▮▮▮ 4G</span></div><div class="av">R</div><div class="cn"></div><div class="cs"></div><div class="wv"><b></b><b></b><b></b><b></b><b></b></div><div class="bt"><div class="no"><span>' + ph + '</span><em>ปฏิเสธ</em></div><div class="ok"><span>' + ph + '</span><b>[E] รับสาย</b></div></div></div></div>';
   el.querySelector('.cn').textContent = name; const cs = el.querySelector('.cs'), fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   if (st === 'ring') cs.innerHTML = 'สายเรียกเข้า<span class="dots"><i>.</i><i>.</i><i>.</i></span>';
   if (st === 'talk') { CALLUI.t0 = performance.now(); const up = () => cs.textContent = 'กำลังสนทนา · ' + fmt((performance.now() - CALLUI.t0) / 1000); up(); CALLUI.tm = setInterval(up, 500) }
   if (st === 'end') cs.textContent = 'วางสายแล้ว' + (extra ? ' · ' + extra : '');
-  el.className = st + ' on'; el.offsetWidth }
+  el.querySelector('.no em').textContent = st === 'ring' ? 'ปฏิเสธ' : 'วางสาย'; el.className = st + ' on'; el.offsetWidth }
 function startIntro() {
   if (!INTRO.car) INTRO.car = playerCar(); NARR.forEach(n => n.done = 0); Object.assign(INTRO, { arm: 0, view: 'pov', reach: undefined, answering: 0, inHand: 0, dipT: 0, swap: null, passT: 0, camInit: 0, t3: 0, shut: 0, beep: 0, t: 0, phase: 0, ring: 0, answered: 0, line: -1, lineT: 0, skipHold: 0, done: 0, lookX: 0, lookY: 0 });
   S.mode = 'intro'; S.intro = 1; $('#hud').style.display = 'none'; $('#cr').style.display = 'none'; $('#skip').style.display = 'block'; $('#skip').innerHTML = 'กด <b>Space</b> ค้างไว้เพื่อข้าม<i></i>';
@@ -163,15 +163,15 @@ const CHAT_SEQ = [
   ['jake', [['เฮ้ ตกลงไปจริงเหรอ งานที่มาร์ธาแนะนำน่ะ', [['ไปแล้ว', 'ถึงแล้ว บ้านใหญ่ใช้ได้ เจ้าของบินไปชิคาโก'], ['ไปสิ', 'ไปสิ คืนเดียวได้เท่าค่าเช่าครึ่งเดือนเลยนะเว้ย']]],
     ['เจ๋ง แต่อยู่บ้านคนอื่นคนเดียวทั้งคืนเนี่ยนะ ข้าไม่เอาด้วยหรอก 555', [['ขี้ขลาด', 'ขี้ขลาดจริง ๆ มีอะไรเดี๋ยวทักไป'], ['ไม่มีอะไรหรอก', 'ไม่มีอะไรหรอก แค่นั่งทำงานในคอมของเขา']]],
     ['โอเค ถ้าเจอผีถ่ายรูปมาด้วย 👻', null]]]];
-function chatBegin() { phoneInit(); delete PH.replies.mom; S.unread.mom = 0; INTRO.chat = { th: 0, ln: 0, wait: .4, picking: 0 }; PH.thread = CHAT_SEQ[0][0]; $('#phone').style.display = 'flex'; phoneDraw() }
+function chatBegin() { phoneInit(); delete PH.replies.mom; S.unread.mom = 0; INTRO.chat = { th: 0, ln: 0, wait: .4, picking: 0 }; PH.thread = CHAT_SEQ[0][0]; phoneShow(1); phoneDraw() }
 function chatTick(dt) { const I = INTRO; if (!I.chat) chatBegin(); const c = I.chat; if (c.picking) { c.auto = (c.auto || 0) + dt; if (c.auto > 14) chatPick(1); return }
   c.wait -= dt; if (c.wait > 0) return; const [th, lines] = CHAT_SEQ[c.th], L = lines[c.ln];
-  if (!L) { c.th++; c.ln = 0; c.wait = .8; if (c.th >= CHAT_SEQ.length) { $('#phone').style.display = 'none'; PH.thread = null; I.chatDone = 1; I.t2 = 0; return } PH.thread = CHAT_SEQ[c.th][0]; phoneDraw(); return }
+  if (!L) { c.th++; c.ln = 0; c.wait = .8; if (c.th >= CHAT_SEQ.length) { phoneShow(0); PH.thread = null; I.chatDone = 1; I.t2 = 0; return } PH.thread = CHAT_SEQ[c.th][0]; phoneDraw(); return }
   S.msgs[th].push({ from: 'them', t: L[0], time: '23:5' + (7 + c.th) }); tone(1320, .05, 'sine', .05); burst(160, 90, .25, .1, 'lowpass', 1);
   if (L[1]) { PH.replies[th] = L[1].map(r => [r[0], r[1]]); c.picking = 1; c.auto = 0 } else { c.ln++; c.wait = 2.2 } phoneDraw() }
 function chatPick(n) { const c = INTRO.chat; if (!c || !c.picking) return; const [th, lines] = CHAT_SEQ[c.th], r = lines[c.ln][1][n - 1]; if (!r) return;
   S.msgs[th].push({ from: 'me', t: r[1], time: '23:5' + (7 + c.th) }); delete PH.replies[th]; c.picking = 0; c.ln++; c.wait = 1.6; tone(1100, .04, 'sine', .04); phoneDraw() }
-function chatSkipAll() { const c = INTRO.chat || (chatBegin(), INTRO.chat); while (c.th < CHAT_SEQ.length) { if (c.picking) chatPick(1); const [th, lines] = CHAT_SEQ[c.th], L = lines[c.ln]; if (!L) { c.th++; c.ln = 0; continue } S.msgs[th].push({ from: 'them', t: L[0], time: '23:5' + (7 + c.th) }); if (L[1]) { PH.replies[th] = L[1]; c.picking = 1 } else c.ln++ } $('#phone').style.display = 'none'; PH.thread = null; INTRO.chatDone = 1 }
+function chatSkipAll() { const c = INTRO.chat || (chatBegin(), INTRO.chat); while (c.th < CHAT_SEQ.length) { if (c.picking) chatPick(1); const [th, lines] = CHAT_SEQ[c.th], L = lines[c.ln]; if (!L) { c.th++; c.ln = 0; continue } S.msgs[th].push({ from: 'them', t: L[0], time: '23:5' + (7 + c.th) }); if (L[1]) { PH.replies[th] = L[1]; c.picking = 1 } else c.ln++ } phoneShow(0); PH.thread = null; INTRO.chatDone = 1 }
 
 /* ---------- voyeur shots: handheld, slightly unsteady, from where the intruder watches ----------
    spy1: arrival, from an upstairs window of the house opposite Richard's (curtain edge + window frame in the foreground)

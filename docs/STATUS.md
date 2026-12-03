@@ -1,7 +1,7 @@
 # Status (2026-12-03)
 
 ## Live
-- `test/` = **V12** (V11 + full torso in first person, recessed kitchen sink, animated incoming-call phone). Full playthrough 78/78. Test link: https://themekzzz.github.io/cyber-detective/test/
+- `test/` = **V13** (V12 + whole phone UI restyled like the call phone: dark device, slide in/out, message bubbles, typing indicator). Full playthrough 78/78. Test link: https://themekzzz.github.io/cyber-detective/test/
 - `gh-pages` = website + game **V9** (verified live).
 - `main` = V9 + the fixes below (**not yet** on `gh-pages`; full playthrough not yet re-run after these fixes).
 
