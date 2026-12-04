@@ -46,6 +46,10 @@ All from Poly Haven, CC0 1.0 (public domain). Diffuse maps downloaded at 1K via 
 | tex/ph/concrete_floor_worn_001_{diff,nor,rough}.jpg | concrete_floor_worn_001 (polyhaven.com/a/concrete_floor_worn_001) | Sidewalks, stoops, concrete (PBR) |
 | tex/ph/asphalt_02_{diff,nor,rough}.jpg | asphalt_02 (polyhaven.com/a/asphalt_02) | Street (PBR) |
 | tex/ph/leafy_grass_{diff,nor,rough}.jpg | leafy_grass (polyhaven.com/a/leafy_grass) | Lawns (PBR) |
+| tex/posts/pdl.jpg | crop of HDRI portland_landing_pad tonemapped preview (polyhaven.com/a/portland_landing_pad) | Case 01 feed photo "in Portland all month" |
+| tex/posts/rose.jpg | crop of HDRI sunny_rose_garden (polyhaven.com/a/sunny_rose_garden) | Case 01 feed photo "new roses" |
+| tex/posts/coffee.jpg | crop of HDRI comfy_cafe (polyhaven.com/a/comfy_cafe) | Case 01 feed photo "morning coffee" |
+| tex/posts/walk.jpg | crop of HDRI urban_street_01 (polyhaven.com/a/urban_street_01) | Case 01 feed photo "no car, I walk" |
 
 ## Characters
 

@@ -102,7 +102,7 @@ function room(id, x, l, z, on, I = 1.3, c = 0xffc483, kind = 'shade') {
 }
 function sw(id, l, x, z, ry = 0) { const y = FY[l] + 1.3, g = G(); P3(g, RG(.08, .12, .012, .01), MAT.white); const tg = P3(g, Bx(.016, .03, .014), MAT.white, 0, 0, .012); tg.userData.dyn = 1; furn(g, x, y, z, ry, l); ROOMS[id].tg = tg; IT.push({ x, y, z, l, r: 1.7, lab: () => '[E] สวิตช์ไฟ', act: () => { ROOMS[id].on = !ROOMS[id].on; tone(1500, .03, 'square', .1) } }) }
 let ledM; const LMP = []; // table/floor lamps follow mains power
-function lights() { for (const k in ROOMS) { const r = ROOMS[k], on = S.power && r.on; r.l.intensity = on ? r.I * (S.flick > 0 && Math.random() < .5 ? .1 : 1) : 0; r.b.visible = on; if (r.shades) for (const m of r.shades) m.emissiveIntensity = on ? .9 : 0; if (r.tg) r.tg.rotation.x = r.on ? -.35 : .35 } amb.intensity = S.power ? .35 : .18; for (const L of LMP) { L.l.intensity = S.power && L.on ? L.I : 0; L.m.color.setHex(S.power && L.on ? 0xffd9a0 : 0x2a2420) } if (ledM) ledM.color.setHex(S.power ? 0x40ff70 : 0xff2020); if (window.PCL) PCL(S.power || S.ups) }
+function lights() { for (const k in ROOMS) { const r = ROOMS[k], on = S.power && r.on; r.l.intensity = on ? r.I * (S.flick > 0 && Math.random() < .5 ? .1 : 1) : 0; r.b.visible = on; if (r.shades) for (const m of r.shades) m.emissiveIntensity = on ? .9 : 0; if (r.tg) r.tg.rotation.x = r.on ? -.35 : .35 } amb.intensity = (S.power ? .35 : .18) + (S.hidden ? .2 : 0) /* eyes adjusted to the dark inside the hiding spot */; for (const L of LMP) { L.l.intensity = S.power && L.on ? L.I : 0; L.m.color.setHex(S.power && L.on ? 0xffd9a0 : 0x2a2420) } if (ledM) ledM.color.setHex(S.power ? 0x40ff70 : 0xff2020); if (window.PCL) PCL(S.power || S.ups) }
 function setPower(on) { S.power = on; lights(); tone(on ? 200 : 60, .6, 'sawtooth', .3); if (!on && S.pc && !S.ups) exitPC() }
 /* ---------- build ---------- */
 function buildHouse() {
@@ -129,7 +129,7 @@ function buildHouse() {
   wall(1, 0, p(3.2), p(4.3), p(3.2), [[p(1.95), 1.0, 0, 2.15]]); wall(1, p(4.3), 0, p(4.3), p(3.2)); wall(1, p(6.3), 0, p(6.3), p(3.2), [[p(1.45), 1.0, 0, 2.15]]); wall(1, p(6.3), p(3.2), HW, p(3.2));
   wall(1, 0, p(4.4), p(5.3), p(4.4), [[p(2.65), 1.0, 0, 2.15]]); wall(1, p(5.3), p(4.4), HW, p(4.4), [[p(7.45) - p(5.3), 1.0, 0, 2.15]]); wall(1, p(5.3), p(4.4), p(5.3), HD);
   // doors (same order as v2 so story events still reference DOORS[4] = spare bedroom)
-  dr(0, 'x', HD, p(2.85), 0, 0, 1); dr(0, 'x', p(2.6), p(3.05), 1, 0, 1); dr(0, 'x', p(1.8), p(6.45), 0, 0, 1); dr(1, 'x', p(3.2), p(1.95), 1, 0, 1); dr(1, 'z', p(6.3), p(1.45)); dr(1, 'x', p(4.4), p(2.65)); dr(1, 'x', p(4.4), p(7.45), 0, 1);
+  dr(0, 'x', HD, p(2.85), 0, 0, 1); dr(0, 'x', p(2.6), p(3.05), 0, 0, 1); /* storeroom (breaker panel): kept closed, the player opens it */ dr(0, 'x', p(1.8), p(6.45), 0, 0, 1); dr(1, 'x', p(3.2), p(1.95), 1, 0, 1); dr(1, 'z', p(6.3), p(1.45)); dr(1, 'x', p(4.4), p(2.65)); dr(1, 'x', p(4.4), p(7.45), 0, 1);
   // staircase: 15 steps, 19 cm rise, 23 cm going; bottom at z=4.5 (living room), top at z=1.05
   const N = 15, sx = (SX0 + SX1) / 2, sw_ = 1.18, z0 = 4.5, run = z0 - SZ0;
   for (let i = 0; i < N; i++) { const h = (i + 1) * FY[1] / N, zc = z0 - (i + .5) * run / N; bx(sx, h / 2, zc, sw_, h, run / N, MAT.wood); bx(sx, h + .012, zc - .01, sw_ + .03, .025, run / N + .03, MAT.woodM, false) }

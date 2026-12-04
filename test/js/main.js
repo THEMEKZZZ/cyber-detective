@@ -13,7 +13,7 @@ addEventListener('keydown', e => {
   if (S.hidden) { if (e.code === 'KeyE') exitHide(); return } if (S.seated) { if (e.code === 'Space') { e.preventDefault(); eatStand() } return }
   if (e.code === 'KeyE' && !S.paused && near) { AV.reach = .75; near.act() }
   if (e.code === 'KeyR' && !S.paused && near && near.door) lockToggle(near.door);
-  if (e.code === 'KeyF' && !S.paused) { S.flash = !S.flash; tone(1400, .03, 'square', .1); noise(P.x, P.z, plLevel(), .15) }
+  if (e.code === 'KeyF' && !S.paused) { if (!S.hasTorch) { toast(S.power ? 'ยังไม่มีไฟฉาย' : 'ยังไม่มีไฟฉาย · อยู่ในลิ้นชักโต๊ะคอม ห้องทำงานชั้นบน'); return } S.flash = !S.flash; tone(1400, .03, 'square', .1); noise(P.x, P.z, plLevel(), .15) }
   if (e.code === 'Escape' && S.noLock) pause(!S.paused);
 });
 addEventListener('keyup', e => keys[e.code] = 0);
@@ -130,14 +130,14 @@ function loop(now) {
     if (S.pc) pcPointer();
   } else if (S.mode === 'intro') { introTick(dtr); if (INTRO.phase === 4) { $('#hint').textContent = '[E] ลงจากรถ'; $('#hint').style.display = 'block' } else $('#hint').style.display = 'none' }
   else $('#hint').style.display = 'none';
-  lights(); audioTick(dt); loopsTick(); avatarTick(dtr); kcSync();
+  lights(); audioTick(dt); loopsTick(); avatarTick(dtr); if (AV.root) AV.root.updateMatrixWorld(true); /* bones copy this frame's joints (was one frame late -> the driver jittered inside the moving car) */ kcSync();
   for (const c of CLOCKS) { const m = S.t / 12 + 22 * 60; c.mh.rotation.z = -(m % 60) / 60 * Math.PI * 2; c.hh.rotation.z = -(m / 60 % 12) / 12 * Math.PI * 2 }
   if (ROUTER) ROUTER.userData.leds.forEach((l, i) => l.visible = S.power && !S.laptopUnplugged && Math.random() > .3 * (i % 3));
   if (window.HCAM && !S.laptopUnplugged) HCAM.visible = (now / 700 | 0) % 2 === 0;
   if (TVSCR) TVSCR.material.color.setHex(S.power ? (Math.random() < .5 ? 0x26302a : 0x1e2822) : 0x050505);
   /* CCTV: real cameras in the scene rendered into the CRT (ghost sightings live on layer 1 = cameras only) */
   rtT += dtr; VHS.uniforms.t.value = now / 1000; VHS.uniforms.fl.value *= .9;
-  const camVisible = S.pc ? S.pcView !== 1 : (plLevel() === 1 && roomAt(1, P.x, P.z) === 'comp'); fl.intensity = S.flash ? 2.8 : 0; postM.uniforms.bl.value = 1 - (S.pcK || 0); /* no bloom on the PC screen: white UI must stay readable */ BEAM.on.value += ((fl.intensity > 0 ? 1 : 0) - BEAM.on.value) * Math.min(1, dtr * 12); BEAM.t.value += dtr; BEAM.cp.value.copy(cam.getWorldPosition(BEAM.cp.value));
+  const camVisible = S.pc ? S.pcView !== 1 : (plLevel() === 1 && roomAt(1, P.x, P.z) === 'comp'); fl.intensity = S.flash ? 2.8 : 0; postM.uniforms.bl.value = (1 - (S.pcK || 0)) * (S.ui === 'epi' ? .45 : 1); /* police strobes would blow out the epilogue */ if (DRW.g) { DRW.a += ((DRW.open ? 1 : 0) - DRW.a) * Math.min(1, dtr * 7); DRW.g.position.z = DRW.z0 + DRW.a * .3 } /* no bloom on the PC screen: white UI must stay readable */ BEAM.on.value += ((fl.intensity > 0 ? 1 : 0) - BEAM.on.value) * Math.min(1, dtr * 12); BEAM.t.value += dtr; BEAM.cp.value.copy(cam.getWorldPosition(BEAM.cp.value));
   if (rtT > (S.pc ? (S.pcView === 2 ? (window.FPS > 45 ? 1 / 30 : 1 / 20) : 1 / 12) : .35) && camVisible && (S.mode === 'play' || S.mode === 'menu') && pcOn()) { rtT = 0; const fv = fl.intensity, bo = BEAM.on.value; fl.intensity = 0; BEAM.on.value = 0; IRL.position.copy(CC[S.sel].position); IRL.intensity = S.power ? 0 : 1.8; lightBudget(CC[S.sel].position, 4, 1); /* night-vision: each camera has its own IR illuminator, so the feed still works when the house is dark */ const ai = amb.intensity; amb.intensity = .9; scCam.visible = false; if (LAPTOP) LAPTOP.userData.scr.visible = false; const tc = pnow(); irOn(true); ren.setRenderTarget(RT); ren.render(scene, CC[S.sel]); irOn(false); IRL.intensity = 0; PROF.cctv += pnow() - tc; PROF.nc++; amb.intensity = ai; fl.intensity = fv; BEAM.on.value = bo; scCam.visible = true; if (LAPTOP) LAPTOP.userData.scr.visible = true; ren.setRenderTarget(null) }
   lapT += dt; if (lapT > .3 && S.mode === 'play' && plLevel() && roomAt(1, P.x, P.z) === 'bedC' && !S.laptopUnplugged) { lapT = 0; LAPTOP.userData.scr.visible = false; scCam.visible = false; lightBudget(CC[6].position); ren.setRenderTarget(LAPRT); ren.render(scene, CC[6]); LAPTOP.userData.scr.visible = true; scCam.visible = true; ren.setRenderTarget(null) }
   lbT += dt; if (lbT > .25 && camVisible) { lbT = 0; const to = pnow(); drawOV(now); PROF.ov += pnow() - to } dkT += dt; if (S.pc && dkT > .05 && (D.dirty || (D.guide && (performance.now() / 300 | 0) !== D.gPh) || D.outN < D.out.length || (D.toast && D.toast.t < Date.now() && !D.toastGone) || Math.floor(S.t / 12) !== D.lastMin)) { dkT = 0; D.dirty = 0; D.lastMin = Math.floor(S.t / 12); if (D.toast && D.toast.t < Date.now()) D.toastGone = 1; if (D.outN < D.out.length) D.outN += 1; const td = pnow(); drawDesk(); PROF.desk += pnow() - td; PROF.nd++ }

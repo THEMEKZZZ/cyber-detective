@@ -41,8 +41,8 @@ const DEF = {
     obj: () => !S.uploads ? null : !(S.upSeen.up1 && S.upSeen.up2) ? ['ตรวจโฟลเดอร์ "Camera Uploads"', 'มีโฟลเดอร์ใหม่ในแอป "ไฟล์" ที่คุณไม่ได้สร้าง', 'เปิดแล้ว ' + ((S.upSeen.up1 ? 1 : 0) + (S.upSeen.up2 ? 1 : 0)) + '/2'] : ['ตรวจกล้องวงจรปิดภายนอกบ้าน', 'จอข้าง ๆ · กล้องหน้าบ้าน ทางเข้า ทางรถ ข้างบ้าน และหลังบ้าน', 'ตรวจแล้ว ' + OUT_CAMS.filter(i => S.extSeen[i]).length + '/' + OUT_CAMS.length],
     done: () => S.uploads && S.upSeen.up1 && S.upSeen.up2 && OUT_CAMS.every(i => S.extSeen[i]), next: 'INTRUDER_APPROACHING' },
   INTRUDER_APPROACHING: { ch: 4, cp: 1, enter: approach, obj: () => S.apPh === 'gone' || S.apPh === 'cut' ? ['ทำงานต่อ', 'เขาหายไปจากกล้องแล้ว... เคลียร์งานที่ค้างอยู่ก่อน', 'งานที่ทำเพิ่ม ' + Math.min(2, workUnits() - S.gapBase) + '/2'] : S.motionSeen ? ['มีคนแอบอยู่รอบบ้าน', 'เฝ้าดูเขาผ่านกล้องวงจรปิด · สปอตไลท์อาจไล่เขาได้'] : ['เฝ้าดูกล้องวงจรปิด', 'ระบบกล้องตรวจพบความเคลื่อนไหวข้างนอก'] },
-  POWER_FAILURE: { ch: 4, cp: 1, enter: () => { S.ups = 1; NPC.root.visible = AI.visible = false; if (S.power) cutPower(); if (S.pc) toast('ไฟดับ! คอมพิวเตอร์สลับไปใช้แบตเตอรี่สำรอง (UPS)'); sub('ไฟดับทั้งบ้าน...') },
-    obj: () => ['ไฟดับทั้งบ้าน', 'ซ่อมแผงไฟหลักในห้องเก็บของ ชั้นล่าง · ไฟฉาย [F]'], done: () => S.power, next: 'BACK_TO_WORK' },
+  POWER_FAILURE: { ch: 4, cp: 1, enter: () => { S.ups = 1; DOORS[1].open = false; NPC.root.visible = AI.visible = false; if (S.power) cutPower(); if (S.pc) toast('ไฟดับ! คอมพิวเตอร์สลับไปใช้แบตเตอรี่สำรอง (UPS)'); sub('ไฟดับทั้งบ้าน...') },
+    obj: () => !S.hasTorch ? ['ไฟดับทั้งบ้าน', 'หยิบไฟฉายในลิ้นชักโต๊ะคอม (ขวามือ) ก่อน'] : ['ไฟดับทั้งบ้าน', 'ซ่อมแผงไฟหลักในห้องเก็บของ ชั้นล่าง · ไฟฉาย [F] · ประตูห้องเก็บของปิดอยู่'], done: () => S.power, next: 'BACK_TO_WORK' },
   /* someone photographed you through the storeroom window while you fixed the panel; back upstairs, the work never gets finished */
   BACK_TO_WORK: { ch: 4, cp: 1, enter: windowPhoto, obj: () => S.pc ? ['ทำงานต่อ', 'เคลียร์งานที่ค้างอยู่ในคอมพิวเตอร์'] : ['กลับขึ้นไปทำงาน', 'ไฟกลับมาแล้ว · กลับไปที่คอมพิวเตอร์ชั้นบน'], done: () => { if (S.pc && !S.btw0) S.btw0 = S.t; return S.btw0 && S.t - S.btw0 > 10 }, next: 'INTRUDER_ENTERED' },
   INTRUDER_ENTERED: { ch: 5, cp: 1, enter: r => { S.ups = 1; S.hideUnlocked = 1; S.tension = .8;
@@ -71,7 +71,7 @@ const BEAT_MSG = {
 };
 function beatMsg(st) { const m = BEAT_MSG[st]; if (m) after(m[0], () => { if (S.st === st || m[1] !== 'marta') msgPush(m[1], m[2], m[3]) }, 'msg') } /* a work instruction from Marta is dropped if the player has already moved past that beat */
 function chapterStart() { storyBegin() } // kept for older callers
-function storyTick(dt) { if (S.flick > 0) S.flick = Math.max(0, S.flick - dt); /* flicker is a timed effect: it used to never count down, so the lights flickered forever */
+function storyTick(dt) { lurkTick(dt); if (S.flick > 0) S.flick = Math.max(0, S.flick - dt); /* flicker is a timed effect: it used to never count down, so the lights flickered forever */
   if (S.mode !== 'play') return; for (const e of S.q.slice()) if (S.t >= e.t) { S.q.splice(S.q.indexOf(e), 1); e.fn() }
   const d = DEF[S.st]; if (d && d.done && !S.ui && d.done()) go(d.next);
   if (S.st === 'HIDE_SECOND_TIME' && S.policeT > 0) S.policeT -= dt;
@@ -106,16 +106,26 @@ function snapEating() { S.eatTime = S.eatTime || fmt(); snapPhoto('up2', [HW + 1
 /* ---------- INTRUDER_APPROACHING: he is first seen on the exterior cameras ---------- */
 /* he lurks in cover at three spots, each seen by a different exterior camera, then disappears; the power is cut only
    after the player has done two more pieces of work (or 6 minutes pass) */
-const LURK = [['lurk_a', 12], ['lurk_b', 10], ['lurk_c', 10]]; // short appearances: he never stands still on camera for long
+/* he walks a fixed route around the outside, one camera at a time, and only moves on once the player has watched him there
+   (or after a long fallback); he never pops out of view. Spotlight at an early stop: he slips out of the light and moves on.
+   At the last stop (back yard) he stays until the spotlight drives him off (or a long fallback). */
+const LURK = [['lurk_a', 0], ['lurk_b', 7], ['lurk_s', 4], ['lurk_c', 8]]; // [nav node, exterior camera index that sees it]
+const LURK_WATCH = 3.2, LURK_FALLBACK = 45, LURK_FINAL_FALLBACK = 100;
 function workUnits() { return stepsDone() + Object.keys(S.mv).length + (S.quar ? 1 : 0) }
-function lurkAt(node) { const n = NAV.n[node]; aiSet('OBSERVING'); AI.lurk = 1; AI.sneak = 0; AI.yaw = Math.atan2(4 - n.x, 5 - n.z) }
-function approach() { S.defense = 1; S.motionSeen = 0; S.apPh = 'lurk'; S.lurkI = 0; AI.searchMode = 0; aiPlace('lurk_a'); lurkAt('lurk_a'); after(LURK[0][1], nextLurk, 'walk') }
-function nextLurk() { if (!stIs('INTRUDER_APPROACHING') || S.apPh !== 'lurk') return; S.lurkI++; if (S.lurkI >= LURK.length) return leaveLurk(); const [node, t] = LURK[S.lurkI]; AI.lurk = 0; AI.sneak = 1; aiSet('APPROACHING'); aiGo(node, 1.15, () => { lurkAt(node); after(t, nextLurk, 'walk') }) }
+function lurkAt(node) { const n = NAV.n[node]; aiSet('OBSERVING'); AI.lurk = 1; AI.sneak = 0; AI.yaw = Math.atan2(4 - n.x, 5 - n.z); S.lurkW = 0; S.lurkT = 0 }
+function approach() { S.defense = 1; S.motionSeen = 0; S.apPh = 'lurk'; S.lurkI = 0; AI.searchMode = 0; aiPlace('street_w'); AI.visible = NPC.root.visible = true; AI.sneak = 1; aiSet('APPROACHING'); S.lurkMove = 1; aiGo('lurk_a', .95, () => { S.lurkMove = 0; lurkAt('lurk_a') }) }
+function nextLurk() { if (!stIs('INTRUDER_APPROACHING') || S.apPh !== 'lurk' || S.lurkMove) return; S.lurkI++; if (S.lurkI >= LURK.length) return leaveLurk(); const [node] = LURK[S.lurkI]; AI.lurk = 0; AI.sneak = 1; aiSet('APPROACHING'); S.lurkMove = 1;
+  aiGo(node, .95, () => { S.lurkMove = 0; lurkAt(node) }) }
+/* called every story tick: count how long the player has had the right camera up while he is standing at the current stop */
+function lurkTick(dt) { if (!stIs('INTRUDER_APPROACHING') || S.apPh !== 'lurk' || S.lurkMove || !AI.lurk) return; const [, cam] = LURK[S.lurkI], last = S.lurkI === LURK.length - 1;
+  S.lurkT += dt; if (S.pc && S.pcView !== 1 && S.sel === cam && pcOn()) { S.lurkW += dt; S.motionSeen = 1 }
+  if (!last && (S.lurkW >= LURK_WATCH || S.lurkT >= LURK_FALLBACK)) nextLurk(); else if (last && S.lurkT >= LURK_FINAL_FALLBACK) leaveLurk() }
 function leaveLurk() { S.apPh = 'leaving'; AI.lurk = 0; aiSet('APPROACHING'); aiGo('street', 1.2, () => { NPC.root.visible = AI.visible = false; aiSet('OUTSIDE'); S.apPh = 'gone'; S.gapBase = workUnits(); S.gapT0 = S.t; after(10, () => msgPush('richard', 'ทุกอย่างโอเคไหมครับ? แอปกล้องเด้งแจ้งเตือนเข้ามือถือผมหลายรอบเลย', [['มีคนเดินวนรอบบ้าน', 'มีคนแปลกหน้าเดินวนอยู่รอบบ้านครับ ตอนนี้หายไปแล้ว', [8, 'อาจเป็นคนแถวนี้... ล็อกประตูไว้นะครับ ผมกำลังจะขึ้นเครื่อง ติดต่อยากหน่อย']], ['ไม่มีอะไรครับ', 'ไม่มีอะไรครับ น่าจะเป็นแมว', [8, 'โอเคครับ ผมกำลังจะขึ้นเครื่องแล้ว']]]), 'msg') }) }
 function cutApproach() { S.apPh = 'cut'; AI.lurk = 0; aiPlace('corner_ne'); aiSet('APPROACHING'); aiGo('meter', 1.1, () => { aiSet('POWER_INTERFERENCE', { wait: 0 }); AI.ivT = 6; S.flick = 2; sub('ไฟกะพริบ...') }) }
 function deter(kind) { if (kind !== 'spot') return; if (!S.defense) { toast('ยังไม่มีอะไรต้องไล่'); return } const k = OUTDOOR_CAM[S.sel]; if (!k) { toast('กล้องตัวนี้ไม่มีสปอตไลท์'); return } EXT.spots[k].t = 20; tone(1800, .05, 'square', .08);
   S.spotLog = S.spotLog || []; const zone = motionZone(), hitIt = zone && OUTDOOR_CAM[zone.cam] === k && S.apPh === 'lurk' && ['OBSERVING', 'APPROACHING'].includes(AI.st);
   S.spotLog.push({ t: fmt(), cam: S.sel + 1, hit: !!hitIt }); if (!hitIt) { toast(zone ? 'สปอตไลท์ส่องผิดจุด เขาไม่ได้อยู่ในมุมนี้' : 'ไม่มีใครอยู่ในมุมนี้'); return }
+  if (S.lurkI < LURK.length - 1) { toast('เขาก้มหลบแสง แล้วย่องไปอีกด้านของบ้าน... ตามดูกล้องต่อ'); burst(700, 300, .15, .1, 'bandpass', 2); S.lurkMove = 0; nextLurk(); return }
   startle() }
 /* spotlight caught him: flinch (arms up, half a step back), then sprint out of the camera's view and away from the house */
 function startle() { S.waveOk = 1; S.q = S.q.filter(e => e.tag !== 'walk'); AI.lurk = 0; AI.sneak = 0; aiSet('STARTLED'); AI.path = []; AI.yaw += Math.PI * .15; burst(900, 400, .2, .18, 'bandpass', 3); toast('โดนแสงเข้าเต็มหน้า! เขาสะดุ้งแล้ววิ่งหนี'); sting();
@@ -124,8 +134,9 @@ function motionZone() { if (!AI.visible || !['OBSERVING', 'APPROACHING', 'POWER_
   if (z < 0) return { cam: 8 }; if (x > HW - .2 && z < 9.75) return { cam: 4 }; if (z > 9.75 && z < 11.8 && x > 1.8 && x < 5.6) return { cam: 5 }; if (x > 8.5 && x < 15.6 && z > 9.75 && z < 17) return { cam: 7 }; if (z > 9.75 && x > -3 && x < 22) return { cam: 0 }; return null }
 function cutPower() { setPower(false); S.panelBroken = true; SND.powerDown(); S.silence = 1; after(2.5, () => S.silence = 0) }
 /* ---------- the house search ---------- */
-function intruderEnters() { aiPlace('porch'); aiSet('ENTERING_HOUSE'); AI.speed = 1.1; AI.searchMode = 1; AI.plan = UPPER_PLAN.slice(); AI.loop = GROUND_LOOP; AI.planDone = 0; AI.wait = 3;
-  after(3.2, () => { const d = DOORS[0]; d.open = true; soundAt(d.x, 1, d.z, 'creak', 1.6); aiSet('SEARCHING'); AI.searched = {}; S.inHouse = 1; sub('ประตูหน้าบ้านเปิดออก...') }, 'door') }
+function intruderEnters() { aiPlace('meter'); AI.visible = NPC.root.visible = true; AI.sneak = 1; aiSet('APPROACHING'); S.entryWalk = 1; sub('...เสียงฝีเท้าเหยียบกรวดข้างบ้าน');
+  aiGo('porch', .9, () => { S.entryWalk = 0; AI.sneak = 0; aiSet('ENTERING_HOUSE'); AI.speed = 1.1; AI.searchMode = 1; AI.plan = UPPER_PLAN.slice(); AI.loop = GROUND_LOOP; AI.planDone = 0; AI.wait = 3; soundAt(DOORS[0].x, 1, DOORS[0].z, 'knock', .5);
+  after(3.2, () => { const d = DOORS[0]; d.open = true; soundAt(d.x, 1, d.z, 'creak', 1.6); aiSet('SEARCHING'); AI.searched = {}; S.inHouse = 1; sub('ประตูหน้าบ้านเปิดออก...') }, 'door') }) }
 function restoreDownstairs() { if (S.power) setPower(false); S.panelBroken = true; S.mainCut = 1; S.pickHeard = 1; S.ups = 1; S.hideUnlocked = 1; S.inHouse = 1; DOORS[0].open = true; DOORS[0].a = 1; aiPlace('kitchen'); aiSet('SEARCHING'); AI.searched = {}; AI.searchMode = 1; AI.plan = GROUND_LOOP.slice(); AI.loop = GROUND_LOOP; AI.planDone = 1; AI.speed = 1.1;
   [P.x, P.z] = hideAt(1.1); PY = FY[1]; P.yaw = HIDE.ry + Math.PI }
 function rush() { S.policeT = 70; S.sosOn = 1; S.bedHide = 1; AI.forceWard = 1; after(4, () => subLine('คุณ (ในใจ)', 'เขาต้องกลับไปเช็กตู้นั้นแน่... ต้องซ่อนที่อื่น ใต้เตียง!', 4.5), 'self2'); sub('เสียงยืนยันดังลั่นบ้าน... ชั้นล่างเงียบไปทันที'); S.tension = 1;
