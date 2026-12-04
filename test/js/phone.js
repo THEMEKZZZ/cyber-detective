@@ -47,7 +47,7 @@ function phoneKey(e) { if (e.code === 'KeyP' || e.code === 'Escape') { phoneClos
     while (!S.msgs[THREADS[PH.sel].id].length) PH.sel = (PH.sel + 1) % THREADS.length;
     if (e.code === 'KeyE' || e.code === 'Enter') { PH.thread = THREADS[PH.sel].id; S.unread[PH.thread] = 0; PH.scroll = 0; tone(700, .03, 'square', .03) } }
   else { if (e.code === 'KeyQ' || e.code === 'Backspace') PH.thread = null; const q = PH.replies[PH.thread], n = +e.code.replace('Digit', '');
-    if (q && n >= 1 && n <= q.length) { const r = q[n - 1]; delete PH.replies[PH.thread]; S.msgs[PH.thread].push({ from: 'me', t: r[1], time: fmt(), img: r[4] ? r[4]() : undefined }); tone(1100, .04, 'sine', .04); const th = PH.thread; if (r[2]) { (PH.typing = PH.typing || {})[th] = 1; after(Math.min(r[2][0], 1.2 + r[2][1].length * .025), () => { PH.typing[th] = 0; msgPush(th, r[2][1], r[2][2]) }) } if (r[3]) r[3]() } }
+    if (q && n >= 1 && n <= q.length) { const r = q[n - 1]; delete PH.replies[PH.thread]; S.msgs[PH.thread].push({ from: 'me', t: r[1], time: fmt(), img: r[4] ? r[4]() : undefined }); smp('msg_send', { vol: .45 }); tone(1100, .04, 'sine', .04); const th = PH.thread; if (r[2]) { (PH.typing = PH.typing || {})[th] = 1; after(Math.min(r[2][0], 1.2 + r[2][1].length * .025), () => { PH.typing[th] = 0; msgPush(th, r[2][1], r[2][2]) }) } if (r[3]) r[3]() } }
   phoneDraw() }
 addEventListener('wheel', e => { if (S.ui !== 'phone' || !PH.thread) return; PH.scroll = Math.max(0, PH.scroll + (e.deltaY < 0 ? 60 : -60)); phoneDraw() }, { passive: true });
 

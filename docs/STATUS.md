@@ -38,3 +38,10 @@
 1. Get the details above from the owner and fix.
 2. Run `tools/tests/story.js` end to end; fix any FAIL.
 3. Rebuild `cyber-detective-v9.zip` from `play/` (rename if the version changes and update the website link + translations), push `main:gh-pages`, verify the public URL.
+
+## V25 (test build) — owner's ElevenLabs SFX
+- 59 owner-generated ElevenLabs SFX (paid plan) in `test/sfx/`, trimmed/normalised; credited in `test/CREDITS.md`.
+- New `test/js/sfx.js`: sample loader/player (`smp`, `smpLoop`, `smpLoopSet`); every call site tries the sample first and falls back to the old synth sound if a file is missing/not yet decoded.
+- Wired: footsteps by surface, intruder steps, doors/drawers/wardrobe, fridge, chew, sparks/breaker/power, siren, spotlight, car interior/doors/engine off, messages, dog, car pass, wind, whisper, night ambience (replaces crickets), dread drone, heartbeat, panic breath, jumpscare, sting.
+- Not wired yet: microwave_run, breath_hold, phone_ring.
+- Tested: all 59 files load with no 404/decode errors; story.js 81/81, pc_help 14/14, noise_hide pass. Volume balance not checked by ear.
