@@ -15,21 +15,21 @@ const cam = new T.PerspectiveCamera(70, 1, .04, 60); cam.rotation.order = 'YXZ';
 const amb = new T.HemisphereLight(0x3a4048, 0x1a140e, .35); scene.add(amb);
 const moon = new T.DirectionalLight(0x6f86a8, .25); moon.position.set(-12, 14, 18); scene.add(moon);
 const RTM = new T.WebGLRenderTarget(4, 4, { minFilter: T.LinearFilter, magFilter: T.NearestFilter, encoding: T.sRGBEncoding, stencilBuffer: true }); /* stencil => 24-bit depth (DEPTH24_STENCIL8); the default 16-bit depth z-fought on distant windows, trims and fences */
-const postM = new T.ShaderMaterial({ uniforms: { tD: { value: RTM.texture }, t: { value: 0 }, ca: { value: 1 }, gr: { value: .055 }, fx: { value: OPT.fx === 0 ? 0 : 1 }, res: { value: new T.Vector2(1, 1) } },
+const postM = new T.ShaderMaterial({ uniforms: { tD: { value: RTM.texture }, t: { value: 0 }, ca: { value: 1 }, gr: { value: .055 }, fx: { value: OPT.fx === 0 ? 0 : 1 }, bl: { value: 1 }, res: { value: new T.Vector2(1, 1) } },
   vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: `uniform sampler2D tD;uniform float t,ca,gr,fx;uniform vec2 res;varying vec2 v;
+  fragmentShader: `uniform sampler2D tD;uniform float t,ca,gr,fx,bl;uniform vec2 res;varying vec2 v;
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+t*61.7)*43758.5453);}
   const vec3 LW=vec3(.299,.587,.114);
   void main(){vec2 c=v-.5;float d=dot(c,c);vec2 o=c*d*.012*ca;
    vec3 col=vec3(texture2D(tD,v+o).r,texture2D(tD,v).g,texture2D(tD,v-o).b);
    col=mix(col,(texture2D(tD,v+vec2(1.5/res.x,0.)).rgb+texture2D(tD,v-vec2(1.5/res.x,0.)).rgb)*.5,.25);
-   if(fx>.5){ /* cinematic: soft glow around bright sources (bulbs, screens, torch hotspot) */
+   if(fx*bl>.01){ /* cinematic: soft glow around bright sources (bulbs, screens, torch hotspot) */
     /* 3 rings x 8 taps, soft-knee bright pass: tight core + wide halo, tinted by the source colour */
     vec3 g=vec3(0.);vec2 px=1./res;
     for(int i=0;i<8;i++){float a=float(i)*.7854+.39;vec2 dd=vec2(cos(a),sin(a))*px;
      vec3 s1=texture2D(tD,v+dd*2.5).rgb,s2=texture2D(tD,v+dd*6.).rgb,s3=texture2D(tD,v+dd*13.).rgb;
-     g+=max(s1-.42,0.)*max(s1-.42,0.)*1.6+max(s2-.42,0.)*max(s2-.42,0.)*1.1+max(s3-.42,0.)*max(s3-.42,0.)*.7;}
-    col+=g*.16;}
+     g+=max(s1-.5,0.)*max(s1-.5,0.)*1.6+max(s2-.5,0.)*max(s2-.5,0.)*1.1+max(s3-.5,0.)*max(s3-.5,0.)*.7;}
+    col+=g*.16*bl;}
    float l=dot(col,LW);col=mix(vec3(l),col,.78)*vec3(1.05,1.,.9);
    float gk=1.;
    if(fx>.5){ /* split-tone (cold shadows, warm lamp light), gentle S-curve, more grain in the dark */

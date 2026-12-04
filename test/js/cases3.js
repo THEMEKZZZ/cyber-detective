@@ -31,16 +31,19 @@ function invList(g, X, Y, W, H, L, TOP, RW) { g.fillStyle = '#111'; g.font = FB;
     if (cur) btn(L + RW - 170, y + 86, 150, 32, n ? 'ทำต่อ >' : 'เริ่มคดี >', () => { D.inv = c.id; D.cs = c.steps.find(s => !S.done[s[0]])[0] }, 0) }) }
 /* header + stepper inside a case */
 function invHeader(g, X, Y, W, L, TOP, RW) { const c = INV.find(c => c.id === D.inv) || invOf(D.cs); if (!c) return TOP; const si = c.steps.findIndex(s => s[0] === D.cs), st = c.steps[si];
-  g.fillStyle = '#1a3a9a'; g.font = FB; g.fillText(c.title, L, TOP - 6); btn(X + W - 130, Y + 36, 110, 28, '< รายการคดี', () => { D.cs = null; D.inv = null }); { const hs = HINTS[D.cs] || []; if (hs.length) btn(X + W - 232, Y + 36, 94, 28, 'คำใบ้ ?', () => { D.hintN = (D.hintN || 0) % hs.length; toast('คำใบ้: ' + hs[D.hintN++]) }) }
+  g.fillStyle = '#1a3a9a'; g.font = FB; g.fillText(c.title, L, TOP - 6); btn(X + W - 130, Y + 36, 110, 28, '< รายการคดี', () => { D.cs = null; D.inv = null }); if (D.cs !== D.csSeen) { D.csSeen = D.cs; D.csT0 = performance.now(); D.hintN = 0; D.hintUsed = 0; D.ansFix = null }
+  { const hs = HINTS[D.cs] || []; if (hs.length) btn(X + W - 232, Y + 36, 94, 28, 'คำใบ้ ?', () => { D.hintN = (D.hintN || 0) % hs.length; toast('คำใบ้: ' + hs[D.hintN++]); D.hintUsed = (D.hintUsed || 0) + 1 }) }
+  /* stuck? after 2 hints or 40 s on a step, offer to mark the right answers (the player still presses the submit button) */
+  if (D.ansFix && (D.hintUsed >= 2 || performance.now() - D.csT0 > 40000)) btn(X + W - 352, Y + 36, 112, 28, 'ช่วยเฉลย', () => { D.ansFix(); toast('ทำเครื่องหมายคำตอบที่ถูกไว้ให้แล้ว · อ่านเหตุผล แล้วกดปุ่มส่งด้านล่าง'); tone(660, .08, 'triangle', .06) }, 1)
   c.steps.forEach((s, k) => { const x = L + k * (RW / 4), w = RW / 4 - 6, dn = S.done[s[0]], on = k === si; g.fillStyle = dn ? '#d6ead0' : on ? '#ffe9a0' : '#ececec'; g.fillRect(x, TOP + 2, w, 26); g.fillStyle = dn ? '#2a6a2a' : on ? '#5a4200' : '#888'; g.font = '12px ' + TF; g.fillText((dn ? '✓ ' : (k + 1) + '. ') + s[1], x + 6, TOP + 20) });
   g.fillStyle = '#333'; g.font = FS; g.fillText('ขั้นที่ ' + (si + 1) + '/4 · ' + st[2], L, TOP + 48); return TOP + 30 } // the step activity draws from (TOP + 30)
 /* ---------- generic step activities ---------- */
-function pickStep(g, cs, items, L, y0, RW, H, Y, label, id, rowH = 36) { cs.sel = cs.sel || {};
+function pickStep(g, cs, items, L, y0, RW, H, Y, label, id, rowH = 36) { cs.sel = cs.sel || {}; D.ansFix = () => { items.forEach((x, i) => cs.sel[i] = !!x[1]) };
   items.forEach((it, i) => { const y = y0 + i * rowH, sel = cs.sel[i]; g.fillStyle = sel ? '#ffe08a' : i % 2 ? '#f6f6f6' : '#fff'; g.fillRect(L, y, RW, rowH - 4); g.strokeStyle = sel ? '#c80' : '#ccc'; g.strokeRect(L + .5, y + .5, RW - 1, rowH - 5);
     g.fillStyle = '#111'; g.font = FS; g.fillText((sel ? '☑  ' : '☐  ') + it[0], L + 10, y + rowH / 2 + 3); if (it[3]) { g.fillStyle = '#555'; g.fillText(it[3], L + 300, y + rowH / 2 + 3) } HR.push([L, y, RW, rowH - 4, () => { cs.sel[i] = !cs.sel[i]; tone(700, .03, 'square', .04) }, id + ':' + i]) });
   btn(L, Y + H - 44, 220, 30, label, () => { const need = items.filter(x => x[1]).length, good = items.filter((x, i) => x[1] && cs.sel[i]).length, bad = items.filter((x, i) => !x[1] && cs.sel[i]).length;
     if (good === need && !bad) caseDone(id); else toast(bad ? `มี ${bad} ข้อที่ไม่ใช่สัญญาณผิดปกติ ลองดูใหม่` : `เจอแล้ว ${good}/${need} จุด ยังขาดอยู่`) }) }
-function choiceStep(g, cs, opts, correct, L, y0, RW, H, Y, label, id, hint) { opts.forEach((o, i) => { const y = y0 + i * 46, sel = cs.ans === i; g.fillStyle = sel ? '#dfe8ff' : '#fff'; g.fillRect(L, y, RW, 40); g.strokeStyle = sel ? '#2a5ab0' : '#bbb'; g.lineWidth = sel ? 2 : 1; g.strokeRect(L + .5, y + .5, RW - 1, 39); g.lineWidth = 1;
+function choiceStep(g, cs, opts, correct, L, y0, RW, H, Y, label, id, hint) { D.ansFix = () => { cs.ans = correct }; opts.forEach((o, i) => { const y = y0 + i * 46, sel = cs.ans === i; g.fillStyle = sel ? '#dfe8ff' : '#fff'; g.fillRect(L, y, RW, 40); g.strokeStyle = sel ? '#2a5ab0' : '#bbb'; g.lineWidth = sel ? 2 : 1; g.strokeRect(L + .5, y + .5, RW - 1, 39); g.lineWidth = 1;
     g.fillStyle = '#111'; g.font = FS; g.fillText((sel ? '◉  ' : '○  ') + o, L + 12, y + 25); HR.push([L, y, RW, 40, () => { cs.ans = i; tone(700, .03, 'square', .04) }, id + ':' + i]) });
   btn(L, Y + H - 44, 220, 30, label, () => { if (cs.ans === correct) caseDone(id); else toast(cs.ans === undefined || cs.ans === null ? 'เลือกคำตอบก่อน' : hint) }) }
 /* ---------- step data ---------- */

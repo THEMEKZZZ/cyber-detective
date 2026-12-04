@@ -129,6 +129,13 @@ function wallpaper(g) { if (!WALLC) { WALLC = document.createElement('canvas'); 
     w.globalCompositeOperation = 'lighter'; for (let k = 0; k < 7; k++) petal(470 + Math.cos(k * .9) * 40, 300 + Math.sin(k * .9) * 30, 90, 230, -1.2 + k * .42, 'rgba(120,180,255,.34)', 'rgba(20,60,160,0)'); petal(470, 300, 120, 120, 0, 'rgba(200,230,255,.35)', 'rgba(60,120,255,0)'); w.globalCompositeOperation = 'source-over' }
   g.drawImage(WALLC, 0, 0) }
 let WALLC = null;
+/* where to click next for the current objective (pulsing outline): mail -> Martha's email -> Cases app -> start/continue case 01; SOS app later */
+function guideTarget() { const st = S.st;
+  if (st === 'START_CYBER_WORK') {
+    if (!S.read[0]) return D.app !== 'mail' ? 'app:mail' : D.mail === null ? 'mail:0' : null;
+    if (S.done.C1) return null; if (D.app !== 'cases') return 'app:cases'; if (!D.cs) return invProg(INV[0]) ? 'ทำต่อ >' : 'เริ่มคดี >'; return null }
+  if (st === 'EMERGENCY_SIGNAL' && !S.sosSent && D.app !== 'sos') return 'app:sos';
+  return null }
 function drawDesk() {
   const g = dg; HR = []; g.textBaseline = 'alphabetic';
   if (!pcOn()) { g.fillStyle = '#000'; g.fillRect(0, 0, 800, 600); DT.needsUpdate = true; return }
@@ -159,6 +166,8 @@ function drawDesk() {
     else if (D.app === 'sos') appSOS(g, X, Y, W, H, L, TOP, RW);
   }
   taskbar(g, icons);
+  { const tg = guideTarget(), h = tg && HR.find(r => r[5] === tg); D.guide = !!h; if (h) { const ph = performance.now() / 300 | 0, k = .5 + .5 * Math.sin(performance.now() / 190); D.gPh = ph;
+    g.save(); g.strokeStyle = `rgba(255,200,40,${.55 + .45 * k})`; g.lineWidth = 3 + 2 * k; g.shadowColor = '#ffb000'; g.shadowBlur = 12; g.strokeRect(h[0] - 3, h[1] - 3, h[2] + 6, h[3] + 6); g.restore() } }
   if (D.toast && D.toast.t > Date.now()) { g.font = FS; const w = Math.min(560, Math.max(260, g.measureText(D.toast.s).width + 70)); g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 18; g.fillStyle = 'rgba(38,38,42,.97)'; rr8(g, 790 - w, 486, w, 62, 8); g.fill(); g.restore(); appIcon(g, 'sys', 'ⓘ', 802 - w, 498, 18); g.fillStyle = '#ccc'; g.font = '12px ' + TF; g.fillText('การแจ้งเตือน · ตอนนี้', 828 - w, 511); g.fillStyle = '#fff'; g.font = FS; g.fillText(D.toast.s, 802 - w, 536) }
   if (D.over === 1) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(D.cx, D.cy); g.lineTo(D.cx + 13, D.cy + 12); g.lineTo(D.cx + 6, D.cy + 13); g.lineTo(D.cx + 9, D.cy + 21); g.lineTo(D.cx + 6, D.cy + 22); g.lineTo(D.cx + 3, D.cy + 14); g.lineTo(D.cx, D.cy + 19); g.closePath(); g.fill(); g.strokeStyle = '#000'; g.stroke() }
   DT.needsUpdate = true;
@@ -195,7 +204,7 @@ function appCases(g, X, Y, W, H, L, TOP, RW) {
     hd('เรื่องร้องเรียน'); tx('ริชาร์ด (เจ้าของบ้าน 1407) แจ้งว่าบัญชีนี้โพสต์รูปบ้านเขาตอนกลางคืน และดูเหมือนรู้ว่าใครอยู่ในบ้าน'); yy += 4;
     hd('โพสต์ล่าสุดของบัญชีนี้'); tx('00:03 · รูปหน้าบ้าน 1407 "ไฟชั้นบนยังเปิดอยู่"', '#444'); tx('23:41 · "คนเฝ้าบ้านคนใหม่มาแล้ว"', '#444'); tx('22:10 · "บ้านนี้เงียบดีนะ"', '#444'); yy += 4;
     hd('สิ่งที่นักสืบควรตรวจ'); tx('• บัญชีนี้เพิ่งถูกสร้างเมื่อไร'); tx('• อีเมลกู้คืนบอกอะไรเกี่ยวกับเจ้าของ'); tx('• บัญชีนี้กำลังติดตามใครอยู่');
-    btn(L, Y + H - 44, 200, 30, 'ส่งผลการตรวจ', () => { const good = PROFILE.filter((p, i) => p[2] && cs.sel[i]).length, bad = PROFILE.filter((p, i) => !p[2] && cs.sel[i]).length; if (good === 3 && !bad) caseDone('M02'); else toast(`ถูก ${good}/3 จุด` + (bad ? `, เลือกผิด ${bad} จุด` : '') + ' · ดูกล่อง "สิ่งที่นักสืบควรตรวจ"') }) }
+    D.ansFix = () => { PROFILE.forEach((p, i) => cs.sel[i] = !!p[2]) }; btn(L, Y + H - 44, 200, 30, 'ส่งผลการตรวจ', () => { const good = PROFILE.filter((p, i) => p[2] && cs.sel[i]).length, bad = PROFILE.filter((p, i) => !p[2] && cs.sel[i]).length; if (good === 3 && !bad) caseDone('M02'); else toast(`ถูก ${good}/3 จุด` + (bad ? `, เลือกผิด ${bad} จุด` : '') + ' · ดูกล่อง "สิ่งที่นักสืบควรตรวจ"') }) }
   if (D.cs === 'M03') { wrap('แชตที่กู้คืนได้จากบัญชี คลิกเลือกข้อความที่เป็นเบาะแสสำคัญ 3 ข้อความ', L, TOP + 20, RW, 20, FS); CHAT.forEach(([who, t], i) => { const y = TOP + 40 + i * 32, me = who === 'quiet_neighbor_77', sel = cs.sel[i]; g.font = FS; const tw = Math.min(RW - 120, g.measureText(t).width + 24), x = me ? L + RW - tw : L;
       g.fillStyle = sel ? '#ffe08a' : me ? '#cfe3ff' : '#ffffff'; g.fillRect(x, y, tw, 28); g.strokeStyle = sel ? '#c80' : '#bbb'; g.strokeRect(x + .5, y + .5, tw - 1, 27); g.fillStyle = '#111'; g.fillText(t, x + 12, y + 19); g.fillStyle = '#777'; g.font = '11px ' + TF; g.fillText(who, x + (me ? -100 : tw + 6), y + 18); HR.push([x, y, tw, 28, () => { cs.sel[i] = !cs.sel[i] }, 'chat:' + i]) });
     btn(L, Y + H - 44, 200, 30, 'ส่งผลวิเคราะห์', () => { const good = CHAT.filter((c, i) => c[2] && cs.sel[i]).length, bad = CHAT.filter((c, i) => !c[2] && cs.sel[i]).length; if (good === 3 && !bad) caseDone('M03'); else toast(`ถูก ${good}/3` + (bad ? ` เลือกเกิน ${bad}` : '') + ' ข้อความไหนบอกว่าเขาเข้าถึงบ้านได้?') }) }
