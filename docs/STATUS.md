@@ -1,6 +1,7 @@
 # Status (2026-12-04)
 
 ## Live
+- `test/` = **V19**: fake ambient occlusion — merged unlit gradient quads along every interior wall/floor and wall/ceiling seam (`aoWall()`/`buildAO()` in house.js); torch atmosphere — faint beam haze (back-face cone on the camera) + world-space dust motes lit only inside the beam (`BEAM` in main.js, hidden during CCTV renders); subtitles move to the top while the pizza-eating widget shows (they overlapped). Full playthrough 78/78.
 - `test/` = **V18**: audio — procedural room reverb send on the SFX bus (indoors .2 / outdoors .05 / hiding .05) and night crickets (3 AM-pulsed voices; loud outside, faint indoors, silent when the intruder is near or during scripted silence). Verified gain values switch; not listened to by a human yet. Full playthrough 78/78.
 - `test/` = **V17**: CC0 PBR textures from Poly Haven (colour + normal + roughness) on ground/upstairs floors, ceilings, street, sidewalks, lawns — `usePBR()` in core.js, files in `test/tex/ph/` (1.8 MB), credited in `test/CREDITS.md`. Full playthrough 78/78.
 - `test/` = **V16**: procedural dusk sky shader in `skyDome()` (world.js) — gradient + sunset glow + stratus clouds projected on a cloud plane (no more texture blobs) + sparse stars; bloom widened to 3 rings × 8 taps with soft-knee threshold. Full playthrough 78/78.

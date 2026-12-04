@@ -83,6 +83,24 @@ function pickIT() { let b = null, bs = .74; const ex = P.x, ey = PY + 1.62, ez =
 /* ---------- main loop ---------- */
 let last = performance.now(), rtT = 0, dkT = 0, lbT = 0, autoT = 0, lapT = 0, frames = 0, fpsT = 0; window.FPS = 0;
 const fl = new T.SpotLight(0xfff0d0, 2.2, 16, .45, .9, 1.6); fl.position.set(.2, -.2, -.1); cam.add(fl); cam.add(fl.target); fl.target.position.set(0, 0, -5); fl.visible = true; fl.intensity = 0; fl.castShadow = false; /* always "visible" (constant light count, no shader recompiles); F toggles its intensity */ // shadows off: the ceiling fixture on the beam axis threw a black disc onto the ceiling
+/* torch atmosphere: faint haze inside the beam (back faces of a cone on the camera, brighter the further the beam travels before hitting
+   something) + world-space dust motes that only light up inside the cone. Both additive, unlit, no extra lights. */
+const BEAM = { on: { value: 0 }, t: { value: 0 }, cp: { value: new T.Vector3() } };
+{ const L = 6.5, R = Math.tan(.42) * L, cg = new T.CylinderGeometry(R, .02, L, 24, 1, true); cg.translate(0, -L / 2, 0); cg.rotateX(Math.PI / 2);
+  const cone = new T.Mesh(cg, new T.ShaderMaterial({ uniforms: { on: BEAM.on }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.BackSide,
+    vertexShader: 'varying vec3 vp;void main(){vec4 m=modelViewMatrix*vec4(position,1.);vp=m.xyz;gl_Position=projectionMatrix*m;}',
+    fragmentShader: 'uniform float on;varying vec3 vp;void main(){float c=dot(normalize(vp),normalize(vec3(-.03,.03,-1.)));float k=smoothstep(.915,.985,c);float d=clamp(-vp.z/6.5,0.,1.);gl_FragColor=vec4(vec3(1.,.93,.8)*k*d*.05*on,1.);}' }));
+  cone.position.set(.2, -.2, -.1); cone.renderOrder = 2; cone.frustumCulled = false; cone.raycast = () => { }; cam.add(cone);
+  const N = 520, B = 5, pa = new Float32Array(N * 3), sa = new Float32Array(N); for (let i = 0; i < N; i++) { pa[i * 3] = Math.random() * B; pa[i * 3 + 1] = Math.random() * B; pa[i * 3 + 2] = Math.random() * B; sa[i] = Math.random() }
+  const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(pa, 3)); dg.setAttribute('seed', new T.BufferAttribute(sa, 1));
+  const dust = new T.Points(dg, new T.ShaderMaterial({ uniforms: { on: BEAM.on, t: BEAM.t, cp: BEAM.cp }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    vertexShader: `uniform float t;uniform vec3 cp;attribute float seed;varying float a;varying vec3 vp;
+      void main(){vec3 dr=vec3(sin(t*.11+seed*40.)*.05,-.012-seed*.01,cos(t*.09+seed*23.)*.05)*t;vec3 w=cp+mod(position+dr-cp,5.)-2.5;
+       vec4 m=modelViewMatrix*vec4(w,1.);vp=m.xyz;a=.4+.6*fract(seed*7.3+t*.05);gl_PointSize=clamp(5./-m.z,.6,4.);gl_Position=projectionMatrix*m;}`,
+    fragmentShader: `uniform float on;varying float a;varying vec3 vp;void main(){vec2 q=gl_PointCoord-.5;float r=1.-smoothstep(.15,.5,length(q));
+      float c=dot(normalize(vp),normalize(vec3(-.03,.03,-1.)));float k=smoothstep(.9,.975,c)*(1.-smoothstep(.6,4.,-vp.z))*smoothstep(.15,.4,-vp.z);
+      gl_FragColor=vec4(vec3(1.,.92,.78)*r*k*a*.55*on,1.);}` }));
+  dust.frustumCulled = false; dust.renderOrder = 3; dust.raycast = () => { }; scene.add(dust); BEAM.dust = dust; BEAM.cone = cone }
 const IRL = new T.PointLight(0xd8ffd8, 0, 14, 1.2); scene.add(IRL);
 const vtmp = new T.Vector3(), Q0 = new T.Quaternion(), Q1 = new T.Quaternion(), M4 = new T.Matrix4();
 /* light budget: every MeshStandardMaterial pixel loops over every active light. Keep a constant small set active (nearest to the rendering camera) */
@@ -119,8 +137,8 @@ function loop(now) {
   if (TVSCR) TVSCR.material.color.setHex(S.power ? (Math.random() < .5 ? 0x26302a : 0x1e2822) : 0x050505);
   /* CCTV: real cameras in the scene rendered into the CRT (ghost sightings live on layer 1 = cameras only) */
   rtT += dtr; VHS.uniforms.t.value = now / 1000; VHS.uniforms.fl.value *= .9;
-  const camVisible = S.pc ? S.pcView !== 1 : (plLevel() === 1 && roomAt(1, P.x, P.z) === 'comp'); fl.intensity = S.flash ? 2.8 : 0;
-  if (rtT > (S.pc ? (S.pcView === 2 ? (window.FPS > 45 ? 1 / 30 : 1 / 20) : 1 / 12) : .35) && camVisible && (S.mode === 'play' || S.mode === 'menu') && pcOn()) { rtT = 0; const fv = fl.intensity; fl.intensity = 0; IRL.position.copy(CC[S.sel].position); IRL.intensity = S.power ? 0 : 1.8; lightBudget(CC[S.sel].position, 4, 1); /* night-vision: each camera has its own IR illuminator, so the feed still works when the house is dark */ const ai = amb.intensity; amb.intensity = .9; scCam.visible = false; if (LAPTOP) LAPTOP.userData.scr.visible = false; const tc = pnow(); irOn(true); ren.setRenderTarget(RT); ren.render(scene, CC[S.sel]); irOn(false); IRL.intensity = 0; PROF.cctv += pnow() - tc; PROF.nc++; amb.intensity = ai; fl.intensity = fv; scCam.visible = true; if (LAPTOP) LAPTOP.userData.scr.visible = true; ren.setRenderTarget(null) }
+  const camVisible = S.pc ? S.pcView !== 1 : (plLevel() === 1 && roomAt(1, P.x, P.z) === 'comp'); fl.intensity = S.flash ? 2.8 : 0; BEAM.on.value += ((fl.intensity > 0 ? 1 : 0) - BEAM.on.value) * Math.min(1, dtr * 12); BEAM.t.value += dtr; BEAM.cp.value.copy(cam.getWorldPosition(BEAM.cp.value));
+  if (rtT > (S.pc ? (S.pcView === 2 ? (window.FPS > 45 ? 1 / 30 : 1 / 20) : 1 / 12) : .35) && camVisible && (S.mode === 'play' || S.mode === 'menu') && pcOn()) { rtT = 0; const fv = fl.intensity, bo = BEAM.on.value; fl.intensity = 0; BEAM.on.value = 0; IRL.position.copy(CC[S.sel].position); IRL.intensity = S.power ? 0 : 1.8; lightBudget(CC[S.sel].position, 4, 1); /* night-vision: each camera has its own IR illuminator, so the feed still works when the house is dark */ const ai = amb.intensity; amb.intensity = .9; scCam.visible = false; if (LAPTOP) LAPTOP.userData.scr.visible = false; const tc = pnow(); irOn(true); ren.setRenderTarget(RT); ren.render(scene, CC[S.sel]); irOn(false); IRL.intensity = 0; PROF.cctv += pnow() - tc; PROF.nc++; amb.intensity = ai; fl.intensity = fv; BEAM.on.value = bo; scCam.visible = true; if (LAPTOP) LAPTOP.userData.scr.visible = true; ren.setRenderTarget(null) }
   lapT += dt; if (lapT > .3 && S.mode === 'play' && plLevel() && roomAt(1, P.x, P.z) === 'bedC' && !S.laptopUnplugged) { lapT = 0; LAPTOP.userData.scr.visible = false; scCam.visible = false; lightBudget(CC[6].position); ren.setRenderTarget(LAPRT); ren.render(scene, CC[6]); LAPTOP.userData.scr.visible = true; scCam.visible = true; ren.setRenderTarget(null) }
   lbT += dt; if (lbT > .25 && camVisible) { lbT = 0; const to = pnow(); drawOV(now); PROF.ov += pnow() - to } dkT += dt; if (S.pc && dkT > .05 && (D.dirty || D.outN < D.out.length || (D.toast && D.toast.t < Date.now() && !D.toastGone) || Math.floor(S.t / 12) !== D.lastMin)) { dkT = 0; D.dirty = 0; D.lastMin = Math.floor(S.t / 12); if (D.toast && D.toast.t < Date.now()) D.toastGone = 1; if (D.outN < D.out.length) D.outN += 1; const td = pnow(); drawDesk(); PROF.desk += pnow() - td; PROF.nd++ }
   const pc = S.pcK > .5; postM.uniforms.t.value = now / 1000; postM.uniforms.ca.value = pc ? .2 : 1; postM.uniforms.gr.value = pc ? .025 : .06;

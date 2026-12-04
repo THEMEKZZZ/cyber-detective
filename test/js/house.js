@@ -44,8 +44,32 @@ function wall(l, x0, z0, x1, z1, holes = []) {
   const BND = (alongZ ? [p(1.8), p(2.6), p(3.2), p(4.4), p(4.5)] : [p(4.2), p(4.3), p(5.3), p(6.3)]).map(v => v - a0), sp = [];
   for (const q of pcs) { let s0 = q[0]; for (const b of BND.filter(b => b > q[0] + .01 && b < q[1] - .01).sort((x, y) => x - y)) { sp.push([s0, b, q[2], q[3]]); s0 = b } sp.push([s0, q[1], q[2], q[3]]) }
   for (const [p0, p1, b, c] of sp) { const L = p1 - p0, m = a0 + (p0 + p1) / 2, yy = y0 + (b + c) / 2, hh = c - b; alongZ ? wallMesh(l, x0, yy, m, t, hh, L, true) : wallMesh(l, m, yy, z0, L, hh, t, false); if (b === 0) alongZ ? col(x0 - t / 2, x0 + t / 2, a0 + p0, a0 + p1, l) : col(a0 + p0, a0 + p1, z0 - t / 2, z0 + t / 2, l) }
+  for (const [p0, p1, b, c] of sp) aoWall(l, alongZ, alongZ ? x0 : z0, a0 + p0, a0 + p1, b, c, t); // contact shadows where walls meet floor / ceiling
 }
 const WINDOWS = [];
+/* ---------- fake ambient occlusion: soft dark gradients along wall/floor and wall/ceiling seams (one merged mesh, unlit, no extra lights) ---------- */
+const AOQ = [];
+function aoQuad(A, B, C, D) { AOQ.push(A, B, C, D) } // A-B = dark edge, D-C = faded edge (D under A)
+function aoWall(l, alongZ, w, s0, s1, b, c, t) {
+  const y0 = FY[l], H = WH, P = (a, y, o) => alongZ ? [w + o, y, a] : [a, y, w + o];
+  for (const sd of [-1, 1]) {
+    const m = (s0 + s1) / 2, r = alongZ ? roomAt(l, w + sd * .3, m) : roomAt(l, m, w + sd * .3); if (r === 'ext') continue;
+    const f = sd * (t / 2 + .004), F = .42, Wb = .3, Cw = .3, Wt = .22;
+    if (b === 0) { aoQuad(P(s0, y0 + .004, sd * t / 2), P(s1, y0 + .004, sd * t / 2), P(s1, y0 + .004, sd * (t / 2 + F)), P(s0, y0 + .004, sd * (t / 2 + F)));
+      aoQuad(P(s0, y0, f), P(s1, y0, f), P(s1, y0 + Wb, f), P(s0, y0 + Wb, f)) }
+    if (c === H) { aoQuad(P(s0, y0 + H - .004, sd * t / 2), P(s1, y0 + H - .004, sd * t / 2), P(s1, y0 + H - .004, sd * (t / 2 + Cw)), P(s0, y0 + H - .004, sd * (t / 2 + Cw)));
+      aoQuad(P(s0, y0 + H, f), P(s1, y0 + H, f), P(s1, y0 + H - Wt, f), P(s0, y0 + H - Wt, f)) }
+  }
+}
+function buildAO() {
+  const cv = document.createElement('canvas'); cv.width = 4; cv.height = 64; const x = cv.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 64);
+  for (let i = 0; i <= 10; i++) { const k = i / 10; gr.addColorStop(k, 'rgba(0,0,0,' + (.55 * Math.pow(1 - k, 2.2)).toFixed(3) + ')') } x.fillStyle = gr; x.fillRect(0, 0, 4, 64);
+  const tx = new T.CanvasTexture(cv), n = AOQ.length / 4, pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), idx = [];
+  for (let q = 0; q < n; q++) { for (let v = 0; v < 4; v++) pos.set(AOQ[q * 4 + v], q * 12 + v * 3); uv.set([0, 1, 1, 1, 1, 0, 0, 0], q * 8); const o = q * 4; idx.push(o, o + 1, o + 2, o, o + 2, o + 3) }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(idx);
+  const mesh = new T.Mesh(g, new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  mesh.renderOrder = 1; mesh.userData.dyn = 1; mesh.raycast = () => { }; scene.add(mesh); window.AOMESH = mesh;
+}
 /* ---------- doors: panelled leaf, brass knob, hinged + animated, lockable ---------- */
 function dr(l, ax, k, c, open = 0, lock = 0, sgn = -1) {
   const g = new T.Group(), W = .985, H = 2.135, leaf = G(); g.add(leaf); /* leaf fills the 1.0 x 2.15 wall opening (was .92 x 2.08, which left see-through gaps at the jambs and the head) */
@@ -124,6 +148,7 @@ function buildHouse() {
   sw('bedA', 1, p(1.95) + .7, p(3.2) - .1, Math.PI); sw('bedB', 1, p(6.3) + .1, p(1.45) + .75, Math.PI / 2); sw('bedC', 1, p(7.45) - .75, p(4.4) + .1); sw('comp', 1, p(2.65) + .7, p(4.4) + .1); sw('hall', 1, .1, 4.95, Math.PI / 2); sw('hall2', 1, HW - .1, 4.95, -Math.PI / 2);
   const porch = new T.PointLight(0xffc98a, .9, 7, 2); porch.position.set(3.7, 2.4, 10.4); scene.add(porch);
   for (const [x, z] of [[-3, 3], [-4, 10], [17, 2], [17, 11], [6, -4], [-2, 15], [11, 15]]) { const tr = new T.Mesh(Cy(.18, 2.6, 6), MAT.wood); tr.position.set(x, 1.3, z); scene.add(tr); for (let k = 0; k < 3; k++) { const f = new T.Mesh(new T.IcosahedronGeometry(rr(.9, 1.4), 0), M(fill('#1c2a1a', 300), 1)); f.position.set(x + rr(-.5, .5), rr(2.8, 4), z + rr(-.5, .5)); scene.add(f) } col(x - .25, x + .25, z - .25, z + .25, 0) }
+  buildAO();
 }
 
 /* light switches: after every wall exists (and before static merging) push each plate back until it sits flush on the wall
