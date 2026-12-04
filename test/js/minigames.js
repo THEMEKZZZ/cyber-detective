@@ -172,10 +172,10 @@ function laptopDialog() { uiOpen('lap', `<div class="panel" style="max-width:600
   $('#lCopy').onclick = () => { S.laptopDone = 1; S.camTrack = 1; clue('C9'); uiClose(); sub('คัดลอกเสร็จ... ไฟกล้องที่แล็ปท็อปกะพริบสามครั้ง'); progress('laptop') };
   $('#lPull').onclick = () => { S.laptopDone = 1; S.laptopUnplugged = 1; LAPTOP.userData.scr.material.color.setHex(0x000000); if (window.HCAM) HCAM.material.color.setHex(0x200000); uiClose(); sub('ดึงสายออกแล้ว เขามองไม่เห็นคุณผ่านกล้องอีกต่อไป'); progress('laptop') }; $('#lNo').onclick = () => uiClose() }
 /* ===================== JUMPSCARE + GAME OVER ===================== */
-function jumpscare(kind) { smp('jumpscare', { vol: 1 }); if (S.mode !== 'play') return; S.mode = 'dead'; micStop(); S.silence = 1; aiSet('JUMPSCARE'); const v = new T.Vector3(); cam.getWorldDirection(v); v.y = 0; v.normalize();
+function jumpscare(kind) { if (S.mode !== 'play') return; const rec = smp('jumpscare', { vol: 1, delay: .245 }); /* recorded hit lands on the flash */ S.mode = 'dead'; micStop(); S.silence = 1; aiSet('JUMPSCARE'); const v = new T.Vector3(); cam.getWorldDirection(v); v.y = 0; v.normalize();
   if (kind === 'wardrobe') { [AI.x, AI.z] = hideAt(.62); AI.yaw = HIDE.ry + Math.PI; AI.l = 1; AI.y = FY[1] } else { AI.x = cam.position.x + v.x * .65; AI.z = cam.position.z + v.z * .65; AI.yaw = Math.atan2(-v.x, -v.z); AI.y = PY; AI.l = PY > 1.6 ? 1 : 0 }
   NPC.root.visible = true; AI.reach = 1; aiPose(0, false); NPC.J.shL.rotation.x = -1.4; NPC.J.shR.rotation.x = -1.4; NPC.J.neck.rotation.y = 0; NPC.J.head.rotation.x = .25;
-  setTimeout(() => { SND.boom(); sting(); $('#flash').style.opacity = 1; setTimeout(() => $('#flash').style.opacity = 0, 120) }, 260);
+  setTimeout(() => { if (!rec) { SND.boom(); sting() } $('#flash').style.opacity = 1; setTimeout(() => $('#flash').style.opacity = 0, 120) }, 260);
   setTimeout(() => { aiSet('GAME_OVER'); $('#goReason').textContent = kind === 'wardrobe' ? 'เขาได้ยินเสียงของคุณจากในตู้' : kind === 'bed' ? 'เขาได้ยินเสียงของคุณจากใต้เตียง' : 'เขามองเห็นคุณ'; $('#gameover').style.display = 'flex'; document.exitPointerLock && document.exitPointerLock() }, 1900) }
 function restartFrom(mode) { try { sessionStorage.setItem('cd4boot', mode) } catch (e) { } location.reload() }
 /* ===================== objective progress hook (story.js consumes) ===================== */

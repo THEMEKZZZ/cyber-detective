@@ -18,6 +18,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys[e.code] = 0);
 function pcKey(e) {
+  if (S.forceCam) { if (e.code === 'Tab') e.preventDefault(); return } /* story beat: the player has to watch the camera */
   if (D.inp && S.pcView === 1) { const k = D.inp; if (e.key === 'Enter') { if (k === 'ip') runTrace(); else D.inp = null } else if (e.key === 'Backspace') D[k] = (D[k] || '').slice(0, -1); else if (e.key.length === 1 && (D[k] || '').length < 30) D[k] = (D[k] || '') + e.key; else if (e.key === 'Escape' || e.key === 'Tab') D.inp = null; e.preventDefault(); D.dirty = 1; drawDesk(); if (e.key !== 'Tab') return }
   if (e.code === 'Tab') { e.preventDefault(); S.pcView = S.pcView === 1 ? 2 : 1 }
   else if (e.code === 'Escape') { exitPC() } // Esc always stands up (same result whether or not the browser also drops pointer lock)
@@ -37,6 +38,7 @@ function pcPointer() { const h = screenHit(); D.over = h ? h.which : 0; if (h &&
 addEventListener('mouseup', () => { D.mdown = 0 });
 addEventListener('mousedown', e => {
   if (S.mode !== 'play' || S.ui) return; if (!S.pc) { if (!locked && !S.noLock && !S.paused) lock(); return } if (e.button === 0) D.mdown = 1;
+  if (S.forceCam) return;
   if (e.button === 2) { if (S.pcView) S.pcView = 0; else exitPC(); return }
   const h = pcPointer(); if (!h) { if (S.pcView) S.pcView = 0; return }
   if (S.pcView !== h.which) { S.pcView = h.which; tone(900, .03, 'square', .06); return }
@@ -126,7 +128,7 @@ function loop(now) {
     if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix() }
     near = (S.pc || S.paused || S.hidden || S.ui || S.seated) ? null : pickIT(); const h = $('#hint'), t = near ? near.lab() : (S.hidden ? '' : ''); h.textContent = t; h.style.display = t && !S.pc ? 'block' : 'none';
     $('#cr').style.display = S.pc || S.hidden ? 'none' : 'block'; $('#hidefx').style.opacity = S.hidden ? 1 : 0; $('#hud').style.display = S.mode !== 'play' ? 'none' : 'block';
-    $('#pchint').style.display = S.pc ? 'block' : 'none'; $('#pchint').textContent = S.pcView === 0 ? 'คลิกที่จอเพื่อใช้งาน   ·   Q / Esc / คลิกขวา: ลุกจากโต๊ะ' : S.pcView === 1 ? 'จอหลัก · คลิกเพื่อใช้งาน พิมพ์ในช่องข้อความได้   ·   Tab: จอกล้อง   ·   Q / คลิกขวา: ถอยกลับ' : 'กล้องวงจรปิด · คลิก ◀ ▶ หรือตัวเลข หรือกดปุ่ม 1–9, 0   ·   Tab: จอหลัก   ·   Q / คลิกขวา: ถอยกลับ';
+    $('#pchint').style.display = S.pc ? 'block' : 'none'; $('#pchint').textContent = S.forceCam ? 'ดูกล้องไว้... กล้องจะตามเขาไปเอง' : S.pcView === 0 ? 'คลิกที่จอเพื่อใช้งาน   ·   Q / Esc / คลิกขวา: ลุกจากโต๊ะ' : S.pcView === 1 ? 'จอหลัก · คลิกเพื่อใช้งาน พิมพ์ในช่องข้อความได้   ·   Tab: จอกล้อง   ·   Q / คลิกขวา: ถอยกลับ' : 'กล้องวงจรปิด · คลิก ◀ ▶ หรือตัวเลข หรือกดปุ่ม 1–9, 0   ·   Tab: จอหลัก   ·   Q / คลิกขวา: ถอยกลับ';
     if (S.pc) pcPointer();
   } else if (S.mode === 'intro') { introTick(dtr); if (INTRO.phase === 4) { $('#hint').textContent = '[E] ลงจากรถ'; $('#hint').style.display = 'block' } else $('#hint').style.display = 'none' }
   else $('#hint').style.display = 'none';

@@ -31,18 +31,18 @@ function initAudio() {
   } catch (e) { console.warn('audio', e) }
 }
 function spatialLoop(x, y, z, make) { const pn = AC.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = 1; pn.rolloffFactor = 1.6; pn.positionX.value = x; pn.positionY.value = y; pn.positionZ.value = z; const g = AC.createGain(); make().connect(g); g.connect(pn); pn.connect(AMB); return g }
-function audioTick(dt) { if (!AUD.ok) return; const l = AC.listener, fw = new T.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), up = new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+function audioTick(dt) { if (!AUD.ok) return; if (typeof sirenTick === 'function') sirenTick(); const l = AC.listener, fw = new T.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), up = new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
   if (l.positionX) { l.positionX.value = cam.position.x; l.positionY.value = cam.position.y; l.positionZ.value = cam.position.z; l.forwardX.value = fw.x; l.forwardY.value = fw.y; l.forwardZ.value = fw.z; l.upX.value = up.x; l.upY.value = up.y; l.upZ.value = up.z } else { l.setPosition(cam.position.x, cam.position.y, cam.position.z); l.setOrientation(fw.x, fw.y, fw.z, up.x, up.y, up.z) }
   const pw = S.power ? 1 : 0, sm = (g, v) => g.gain.setTargetAtTime(v, AC.currentTime, .4); for (const h of AUD.hums) sm(h, pw * (h._v ?? (h._v = h.gain.value))); sm(AUD.fridge, pw); sm(AUD.fan, pw); sm(AUD.panel, pw);
   // ducking: ordinary ambience dips as the intruder gets close; drone rises with director tension
   const near = AI.visible ? cl(1 - Math.hypot(AI.x - P.x, AI.z - P.z) / 14, 0, 1) : 0; sm(AMB, 1 - near * .7 - (S.silence ? .85 : 0)); sm(AUD.tensionG, (S.tension || 0) * .09 * (S.silence ? 0 : 1)); { const dread = S.mode === 'play' ? Math.max(S.hidden ? .45 : 0, near * (S.inHouse ? 1 : .5)) : 0; sm(AUD.str, dread * .055 * (S.silence ? .3 : 1));
-    smpLoopSet('dread_drone', Math.min(.5, (S.tension || 0) * .45 + dread * .18) * (S.silence ? .3 : 1)); smpLoopSet('breath_panic', S.hidden && dread > .5 ? .2 : 0);
+    smpLoopSet('dread_drone', Math.min(.5, (S.tension || 0) * .45 + dread * .18) * (S.silence ? .3 : 1)); smpLoopSet('breath_panic', S.hidden && dread > .5 ? .07 : 0);
     if (smpLoopSet('heartbeat', dread > .2 ? .2 + dread * .5 : 0, .85 + dread * .55)) { } else if (dread > .2 && AC.currentTime > AUD.hbT) { const v = .25 + dread * .45; tone(58, .13, 'sine', v); tone(50, .11, 'sine', v * .8, .2); AUD.hbT = AC.currentTime + 60 / (62 + 78 * dread) } } /* heartbeat: faster and louder the closer he gets */
-  { const ins = inside(); sm(AUD.rvb, S.hidden ? .05 : ins ? .2 : .05); { const lv = (S.mode === 'play' || S.mode === 'intro' ? 1 : 0) * (1 - near) * (S.silence ? 0 : 1); if (smpLoopSet('night_ambience', lv * (ins ? .12 : .55), 1, AMB)) sm(AUD.crk, 0); else sm(AUD.crk, lv * (ins ? .0035 : .014)) } }
+  { const ins = inside(); sm(AUD.rvb, S.hidden ? .05 : ins ? .2 : .05); { const lv = (S.mode === 'play' || S.mode === 'intro' ? 1 : 0) * (1 - near) * (S.silence ? 0 : 1); if (smpLoopSet('night_ambience', lv * (ins ? .035 : .16), 1, AMB)) sm(AUD.crk, 0); else sm(AUD.crk, lv * (ins ? .0035 : .014)) } }
   // clock ticks near clocks
   AUD.tk = (AUD.tk || 0) + dt; if (AUD.tk > 1) { AUD.tk = 0; let dmin = 99; for (const c of CLOCKS) { const v = new T.Vector3(); c.hh.getWorldPosition(v); dmin = Math.min(dmin, v.distanceTo(cam.position)) } if (dmin < 6) tone(2400, .015, 'square', .05 * (1 - dmin / 6)) } }
 function ambientEvents() { if (S.mode !== 'play' || !AUD.ok) return; const r = Math.random();
-  if (S.chapter <= 3 && r < .02) dogBark(); else if (S.chapter <= 3 && r < .035) carPass(); else if (r < .06 && S.power) { tone(rr(70, 110), rr(.3, .6), 'triangle', .04) } // house settling
+  if (S.chapter <= 3 && r < .02) dogBark(); else if (r < .06 && S.power) { tone(rr(70, 110), rr(.3, .6), 'triangle', .04) } // house settling
   if (Math.random() < .025 && !S.silence) smp('wind_gust', { vol: inside() ? .22 : .5 }); paranoia() }
 /* paranoia layer: small, spatial, never-explained sounds somewhere else in the house -- a floor creak in another room, a few soft
    steps, a tap on a window, a breath at the ear while hiding. Rarer early, more often as the night goes on; silent during dialogue */

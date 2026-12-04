@@ -46,9 +46,10 @@ const DEF = {
   /* someone photographed you through the storeroom window while you fixed the panel; back upstairs, the work never gets finished */
   BACK_TO_WORK: { ch: 4, cp: 1, enter: windowPhoto, obj: () => S.pc ? ['ทำงานต่อ', 'เคลียร์งานที่ค้างอยู่ในคอมพิวเตอร์'] : ['กลับขึ้นไปทำงาน', 'ไฟกลับมาแล้ว · กลับไปที่คอมพิวเตอร์ชั้นบน'], done: () => { if (S.pc && !S.btw0) S.btw0 = S.t; return S.btw0 && S.t - S.btw0 > 10 }, next: 'INTRUDER_ENTERED' },
   INTRUDER_ENTERED: { ch: 5, cp: 1, enter: r => { S.ups = 1; S.hideUnlocked = 1; S.tension = .8;
-      if (r) { S.mainCut = 1; S.pickHeard = 1; if (S.power) cutPower(); after(6, intruderEnters, 'enter'); return }
-      after(1, () => { S.mainCut = 1; cutPower(); sub('ไฟดับอีกครั้ง... งานยังไม่ทันเสร็จเลย') }, 'cut'); after(4, () => { soundAt(3.7, 1, 10.2, 'pick', 1.6); S.pickHeard = 1; sub('เสียงไขกุญแจ... ที่ประตูหน้าบ้าน!') }, 'pick'); after(7.5, () => subLine('คุณ (ในใจ)', 'ใจเย็นไว้... ทำตามที่เจคบอก อย่าเผชิญหน้า หาที่ซ่อนก่อน', 5), 'self'); after(18, intruderEnters, 'enter') },
-    obj: () => S.pickHeard ? ['ซ่อนตัว!', hideDesc()] : ['ไฟดับอีกครั้ง!', 'มีเสียงอะไรที่ประตูหน้าบ้าน?'], done: () => S.pickHeard && hidingNow(), next: 'HIDE_FIRST_TIME' },
+      if (r) { S.forceCam = 0; S.mainCut = 1; S.pickHeard = 1; if (S.power) cutPower(); after(6, intruderEnters, 'enter'); return }
+      after(1, () => { S.mainCut = 1; cutPower(); sub('ไฟดับอีกครั้ง... งานยังไม่ทันเสร็จเลย') }, 'cut'); /* the player watches him on CCTV walk from the meter box to the front door; only when he is really at the lock does the picking start, then: hide */
+      after(2.4, () => { S.forceCam = 1; think('back', 'ไฟดับแบบนี้อีกแล้ว... มันกลับมา ต้องดูกล้อง', 0, 3); intruderEnters(1) }, 'enter') },
+    obj: () => S.pickHeard ? ['ซ่อนตัว!', hideDesc()] : S.forceCam ? ['ดูกล้องวงจรปิด', 'มีคนเดินมาที่ประตูหน้าบ้าน'] : ['ไฟดับอีกครั้ง!', 'เกิดอะไรขึ้นข้างนอก?'], done: () => S.pickHeard && hidingNow(), next: 'HIDE_FIRST_TIME' },
   HIDE_FIRST_TIME: { ch: 5, enter: () => { S.hides++ }, obj: () => aiInMyRoom() ? ['อย่าขยับ', 'รอจนกว่าเขาจะออกจากห้อง'] : inSafeRoom() ? ['อยู่เงียบ ๆ ในห้องหลังบ้าน', 'ประตูล็อกอยู่ เขาเข้ามาไม่ได้'] : ['อยู่ให้เงียบที่สุด', MIC.sim ? 'กด [Space] ค้างไว้เพื่อกลั้นหายใจเมื่อเขาเข้าใกล้' : 'เสียงของคุณอาจทำให้เขาได้ยิน'], done: () => S.inHouse, next: 'INTRUDER_SEARCHING' },
   INTRUDER_SEARCHING: { ch: 5, obj: () => aiInMyRoom() ? ['อย่าขยับ', 'รอจนกว่าเขาจะออกจากห้อง'] : ['อย่าออกจากที่ซ่อน', 'รอจนกว่าเขาจะลงไปชั้นล่าง'], done: () => AI.planDone && AI.l === 0 && AI.visible, next: 'INTRUDER_DOWNSTAIRS' },
   INTRUDER_DOWNSTAIRS: { ch: 5, enter: () => { soundAt(6.2, 1.4, 3, 'stair', 1.4); sub('เสียงฝีเท้าลงบันได... เขาลงไปชั้นล่างแล้ว'); after(3.5, () => go('RETURN_TO_COMPUTER')) }, obj: () => ['รอจนกว่าเสียงฝีเท้าจะเงียบลง', 'เขากำลังลงไปชั้นล่าง · อย่าเพิ่งออกจากที่ซ่อน'] },
@@ -74,7 +75,7 @@ function chapterStart() { storyBegin() } // kept for older callers
 function storyTick(dt) { lurkTick(dt); if (S.flick > 0) S.flick = Math.max(0, S.flick - dt); /* flicker is a timed effect: it used to never count down, so the lights flickered forever */
   if (S.mode !== 'play') return; for (const e of S.q.slice()) if (S.t >= e.t) { S.q.splice(S.q.indexOf(e), 1); e.fn() }
   const d = DEF[S.st]; if (d && d.done && !S.ui && d.done()) go(d.next);
-  if (S.st === 'HIDE_SECOND_TIME' && S.policeT > 0) S.policeT -= dt;
+  if (S.st === 'HIDE_SECOND_TIME' && S.policeT > 0) S.policeT -= dt; forceCamTick();
   if (S.st === 'HIDE_SECOND_TIME' && !S.ws && S.hidden && S.hideSpot === 'bed' && AI.visible) wardScript();
   if (S.st === 'INTRUDER_APPROACHING' && S.apPh === 'gone' && (workUnits() - S.gapBase >= 2 || S.t - S.gapT0 > 360)) cutApproach();
   if (S.st === 'INTRUDER_APPROACHING' && S.defense) { const z = motionZone(); if (z && !S.waveAlert) { S.waveAlert = 1; S.motionSeen = 1; tone(1500, .1, 'square', .1); tone(1500, .1, 'square', .1, .2); if (!S.pc) sub('เสียงแจ้งเตือนจากคอมพิวเตอร์ชั้นบน...') } if (!z) S.waveAlert = 0; S.motion = z;
@@ -139,9 +140,15 @@ function motionZone() { if (!AI.visible || !['OBSERVING', 'APPROACHING', 'POWER_
   if (z < 0) return { cam: 8 }; if (x > HW - .2 && z < 9.75) return { cam: 4 }; if (z > 9.75 && z < 11.8 && x > 1.8 && x < 5.6) return { cam: 5 }; if (x > 8.5 && x < 15.6 && z > 9.75 && z < 17) return { cam: 7 }; if (z > 9.75 && x > -3 && x < 22) return { cam: 0 }; return null }
 function cutPower() { setPower(false); S.panelBroken = true; SND.powerDown(); S.silence = 1; after(2.5, () => S.silence = 0) }
 /* ---------- the house search ---------- */
-function intruderEnters() { aiPlace('meter'); AI.visible = NPC.root.visible = true; AI.sneak = 1; aiSet('APPROACHING'); S.entryWalk = 1; sub('...เสียงฝีเท้าเหยียบกรวดข้างบ้าน');
-  aiGo('porch', .9, () => { S.entryWalk = 0; AI.sneak = 0; aiSet('ENTERING_HOUSE'); AI.speed = 1.1; AI.searchMode = 1; AI.plan = UPPER_PLAN.slice(); AI.loop = GROUND_LOOP; AI.planDone = 0; AI.wait = 3; soundAt(DOORS[0].x, 1, DOORS[0].z, 'knock', .5);
-  after(3.2, () => { const d = DOORS[0]; d.open = true; soundAt(d.x, 1, d.z, 'creak', 1.6); aiSet('SEARCHING'); AI.searched = {}; S.inHouse = 1; sub('ประตูหน้าบ้านเปิดออก...'); smp('front_door_open', { at: [DOORS[0].x, 1.1, DOORS[0].z], vol: .9 }) }, 'door') }) }
+/* watch = 1: forced CCTV walk-up, he picks the lock for ~14 s (time to hide), then the door opens. watch = 0 (checkpoint restore): short version */
+function intruderEnters(watch) { aiPlace('meter'); AI.visible = NPC.root.visible = true; AI.sneak = 1; aiSet('APPROACHING'); S.entryWalk = 1; if (!watch) sub('...เสียงฝีเท้าเหยียบกรวดข้างบ้าน');
+  aiGo('porch', .9, () => { S.entryWalk = 0; AI.sneak = 0; aiSet('ENTERING_HOUSE'); AI.speed = 1.1; AI.searchMode = 1; AI.plan = UPPER_PLAN.slice(); AI.loop = GROUND_LOOP; AI.planDone = 0; AI.yaw = Math.atan2(DOORS[0].x - AI.x, DOORS[0].z - AI.z);
+    const open = () => { const d = DOORS[0]; d.open = true; soundAt(d.x, 1, d.z, 'creak', 1.6); aiSet('SEARCHING'); AI.wait = .4; AI.searched = {}; S.inHouse = 1; sub('ประตูหน้าบ้านเปิดออก...'); smp('front_door_open', { at: [DOORS[0].x, 1.1, DOORS[0].z], vol: .9 }) };
+    if (!watch) { AI.wait = 3; soundAt(DOORS[0].x, 1, DOORS[0].z, 'knock', .5); after(3.2, open, 'door'); return }
+    AI.wait = 99; S.pickHeard = 1; sub('เสียงไขกุญแจ... ที่ประตูหน้าบ้าน!'); for (let i = 0; i < 6; i++) after(i * 2.3, () => soundAt(DOORS[0].x, 1, DOORS[0].z, 'pick', 1.6), 'door');
+    after(3, () => { S.forceCam = 0; subLine('คุณ (ในใจ)', 'มันกำลังงัดกุญแจ... ใจเย็นไว้ อย่าเผชิญหน้า หาที่ซ่อนก่อน', 4.5) }, 'self'); after(15, open, 'door') }) }
+/* forced CCTV: keep the player at the desk on the camera wall, following him from camera to camera */
+function forceCamTick() { if (!S.forceCam || S.mode !== 'play') return; if (!S.pc) enterPC(); S.pcView = 2; const z = motionZone(); if (z && z.cam !== S.sel && camList().includes(z.cam)) camSel(z.cam) }
 function restoreDownstairs() { if (S.power) setPower(false); S.panelBroken = true; S.mainCut = 1; S.pickHeard = 1; S.ups = 1; S.hideUnlocked = 1; S.inHouse = 1; DOORS[0].open = true; DOORS[0].a = 1; aiPlace('kitchen'); aiSet('SEARCHING'); AI.searched = {}; AI.searchMode = 1; AI.plan = GROUND_LOOP.slice(); AI.loop = GROUND_LOOP; AI.planDone = 1; AI.speed = 1.1;
   [P.x, P.z] = hideAt(1.1); PY = FY[1]; P.yaw = HIDE.ry + Math.PI }
 function rush() { S.policeT = 70; S.sosOn = 1; S.bedHide = 1; AI.forceWard = 1; after(4, () => subLine('คุณ (ในใจ)', 'เขาต้องกลับไปเช็กตู้นั้นแน่... ต้องซ่อนที่อื่น ใต้เตียง!', 4.5), 'self2'); sub('เสียงยืนยันดังลั่นบ้าน... ชั้นล่างเงียบไปทันที'); S.tension = 1;

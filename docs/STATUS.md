@@ -51,3 +51,11 @@
 - phone_ring: Richard's incoming call in the intro (one ring per 3 s cycle).
 - breath_hold: plays when the intruder leaves the room while you hide in the wardrobe.
 - Synth fallback kept for all three. Tested: hooks fire (unit check), story.js 81/81, noise_hide pass.
+
+## V27 (test build) — sound pass + break-in beat
+- Sound: passing-car ambience removed (owner); power-down sample .4; panic breath .07; night ambience faint background (.16 outside / .035 inside).
+- Siren (`sirenTick` in sfx.js): one looped, low-passed siren fades in from far away during the last 14 s before the police arrive, opens up at arrival (max gain .26), drops after the arrest. Replaces the two one-shot sirens.
+- Jumpscare: recorded hit delayed so it lands on the flash; synth boom/sting only as fallback.
+- All one-shot samples now skip their silent lead-in (auto onset detection at load), so steps on stairs, lever, chew, message tone, sparks start on the action.
+- Break-in (INTRUDER_ENTERED): after the power cut the player is held on the CCTV wall (`S.forceCam`, Q/Tab/right-click blocked) and the camera follows the intruder from the meter box (cam 5) to the front door (cam 6). Lock picking (sound + "เสียงไขกุญแจ...") starts only when he is at the door; 3 s later control returns with the inner-voice "hide" line; door opens 15 s after picking starts.
+- Tested: story.js 84/84 (new checks 30c2/30c2b/30c2c), noise_hide pass, siren/onset unit check. Screenshots st_30c_cctv_walk/door checked.

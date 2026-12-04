@@ -7,16 +7,20 @@ const SFX_LIST = ['step_wood_1', 'step_wood_2', 'step_wood_3', 'step_tile_1', 's
   'floor_creak_1', 'floor_creak_2', 'floor_creak_3', 'window_tap', 'fridge_open', 'fridge_close', 'microwave_run', 'chew', 'power_down', 'power_up', 'breaker_lever', 'spark_1', 'spark_2', 'spark_3', 'spark_big',
   'heartbeat', 'breath_hold', 'breath_panic', 'dread_drone', 'jumpscare', 'sting_soft', 'whisper_room', 'night_ambience', 'wind_gust', 'dog_bark_far', 'car_pass', 'siren_far', 'spotlight_on',
   'car_interior', 'car_door_open', 'car_door_close', 'engine_off', 'msg_receive', 'msg_send', 'phone_ring'];
-const SMP = { buf: {}, last: {}, loops: {}, n: 0 };
+const SMP = { buf: {}, last: {}, loops: {}, on: {}, n: 0 };
+/* where the actual sound starts in a file (first 10 ms window within 20 dB of the file's peak): one-shots skip the lead-in so they land on the player's action */
+function smpOnset(d) { const a = d.getChannelData(0), w = Math.max(1, d.sampleRate / 100 | 0), e = []; let pk = 0;
+  for (let i = 0; i + w <= a.length; i += w) { let s = 0; for (let j = i; j < i + w; j++) s += a[j] * a[j]; s /= w; e.push(s); if (s > pk) pk = s }
+  const k = e.findIndex(v => v > pk * .01); return Math.max(0, k * w / d.sampleRate - .015) }
 function sfxLoad() { if (SMP.loading || !AC) return; SMP.loading = 1; const v = (document.querySelector('script[src*="sfx.js"]') || {}).src || ''; const q = (v.match(/\?v=\d+/) || [''])[0];
-  for (const n of SFX_LIST) fetch('sfx/' + n + '.mp3' + q).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => AC.decodeAudioData(b)).then(d => { SMP.buf[n] = d; SMP.n++ }).catch(() => { }) }
+  for (const n of SFX_LIST) fetch('sfx/' + n + '.mp3' + q).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => AC.decodeAudioData(b)).then(d => { SMP.buf[n] = d; SMP.on[n] = smpOnset(d); SMP.n++ }).catch(() => { }) }
 function smpPick(base) { const v = [1, 2, 3].map(i => base + '_' + i).filter(k => SMP.buf[k]); if (!v.length) return SMP.buf[base] ? base : null; let k, g = 0; do k = v[Math.random() * v.length | 0]; while (v.length > 1 && k === SMP.last[base] && ++g < 8); SMP.last[base] = k; return k }
 /* play a recorded sound; returns false when it is not available so the caller can fall back to the synthesised one */
 function smp(base, o = {}) { if (!AC || !AUD.ok) return false; const k = smpPick(base); if (!k) return false; const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = SMP.buf[k]; s.playbackRate.value = o.rate || 1; g.gain.value = o.vol == null ? 1 : o.vol; s.connect(g);
   let out = o.dest || SFX; if (o.at) { const pn = AC.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = o.ref || 1.2; pn.rolloffFactor = 1.3; pn.positionX.value = o.at[0]; pn.positionY.value = o.at[1]; pn.positionZ.value = o.at[2]; pn.connect(out); out = pn }
   else if (o.pan != null && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = o.pan; p.connect(out); out = p }
   if (o.loop) { s.loop = true; s.loopStart = o.ls || 0; s.loopEnd = o.le || s.buffer.duration } /* o.ls/o.le: loop only part of the file */
-  const t0 = AC.currentTime + (o.delay || 0); g.connect(out); s.start(t0, o.offset || 0); const len = o.dur || o.stopAfter; /* o.offset/o.dur: play one section of the file */
+  const t0 = AC.currentTime + (o.delay || 0); g.connect(out); s.start(t0, o.offset != null ? o.offset : o.loop ? 0 : SMP.on[k] || 0); const len = o.dur || o.stopAfter; /* o.offset/o.dur: play one section of the file */
   if (len) { if (o.fade) g.gain.setTargetAtTime(0, t0 + len - .12, .035); s.stop(t0 + len) } return o.handle ? { s, g } : true }
 /* looping beds (heartbeat, panic breath, dread drone, night ambience, car interior): started once the file is decoded, level driven by audioTick */
 function smpLoop(name, dest) { const L = SMP.loops[name]; if (L) return L; if (!SMP.buf[name] || !AC) return null; const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = SMP.buf[name]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(dest || MG); s.start(); return SMP.loops[name] = { s, g } }
@@ -26,7 +30,7 @@ function smpLoopSet(name, level, rate, dest) { const L = smpLoop(name, dest); if
 (() => {
   const wrap = (k, name, vol, extra) => { const o = SND[k]; SND[k] = (...a) => (smp(name, Object.assign({ vol, rate: rr(.97, 1.03) }, extra || {})) || (o && o(...a))) };
   wrap('fridgeOpen', 'fridge_open', .55); wrap('fridgeClose', 'fridge_close', .55); wrap('chew', 'chew', .55); wrap('zap', 'spark', .5); wrap('buzz', 'spark_big', .7); wrap('lever', 'breaker_lever', .8);
-  wrap('powerDown', 'power_down', 1); wrap('powerUp', 'power_up', .8); wrap('police', 'siren_far', .9); wrap('drawer', 'drawer_open', .7);
+  wrap('powerDown', 'power_down', .4); wrap('powerUp', 'power_up', .8); { const _pol = SND.police; SND.police = () => { if (!SMP.buf.siren_far) _pol() } } /* siren is driven by sirenTick() */ wrap('drawer', 'drawer_open', .7);
   SND.drawerClose = () => smp('drawer_close', { vol: .8 }) || burst(220, 110, .2, .08, 'lowpass', 1);
   const _mt = msgTone; msgTone = inChat => smp('msg_receive', { vol: inChat ? .35 : .75 }) || _mt(inChat);
   const _dog = dogBark; dogBark = () => smp('dog_bark_far', { vol: .35, at: [rr(-25, 25), 1, rr(20, 40)], ref: 6 }) || _dog();
@@ -41,3 +45,11 @@ function smpLoopSet(name, level, rate, dest) { const L = smpLoop(name, dest); if
     if (INTRO.engS) { smpLoopSet('car_interior', .45 + rpm * .25, .9 + rpm * .2, SFX); return } _eSet(rpm) };
   engineOff = () => { if (INTRO.engS) { INTRO.engS = 0; smpLoopSet('car_interior', 0); smp('engine_off', { vol: .7 }); return } _eOff() };
 })();
+
+/* police siren: starts far away (quiet, muffled) ~14 s before the cars arrive, grows as they come closer, stays moderate at the house, fades after the arrest */
+const SIREN = { s: null, g: null, f: null };
+function sirenTick() { if (!AC || !AUD.ok || !SMP.buf.siren_far) return; let a = 0;
+  if (S.st === 'HIDE_SECOND_TIME' && S.policeT < 14) a = 1 - Math.max(0, S.policeT) / 14; else if (S.st === 'POLICE_ARRIVAL') a = S.arrested ? (S.t - (S.arrestT || S.t) > 6 ? .45 : 1) : 1;
+  if (S.mode !== 'play') a = 0;
+  if (!SIREN.s) { if (a <= 0) return; const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = SMP.buf.siren_far; s.loop = true; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(SFX); s.start(); Object.assign(SIREN, { s, f, g }) }
+  const t = AC.currentTime; SIREN.g.gain.setTargetAtTime(.26 * Math.pow(a, 1.6), t, 1.2); SIREN.f.frequency.setTargetAtTime(450 + 5000 * a * a, t, 1.2) }
