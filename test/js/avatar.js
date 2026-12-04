@@ -30,7 +30,7 @@ function avPose(mode, speed, dt) { const J = AV.J; if (!J) return; AV.ph += dt *
     J.shL.rotation.x = -s1 * .4 * sp * A; J.shR.rotation.x = s1 * .4 * sp * A; J.elL.rotation.x = J.elR.rotation.x = -.2 - .2 * sp - .8 * run; J.shL.rotation.z = -.06 - br * .01 * idle; J.shR.rotation.z = .06 + br * .01 * idle;
     J.neck.rotation.x = Math.max(-.5, Math.min(.6, -(AV.pitch || 0) * .7)) - .2 * run; J.neck.rotation.y = Math.max(-.5, Math.min(.5, (AV.turn || 0) * .12)); // head follows where we look / turn
     if (AV.reach > 0) { const k = Math.sin(Math.PI * Math.min(1, 1 - AV.reach / .75)); J.shR.rotation.x = J.shR.rotation.x * (1 - k) - 1.15 * k; J.elR.rotation.x = J.elR.rotation.x * (1 - k) - .35 * k; J.shR.rotation.z = .06 - .15 * k; J.spine.rotation.x += .06 * k } // reach for a handle / switch
-    if (S.hasTorch && AV.reach <= 0) { if (S.flash) { J.shR.rotation.x = -1.05 + (AV.pitch || 0) * .55; J.elR.rotation.x = -.45; J.shR.rotation.z = .2 } else { J.shR.rotation.x = -.25; J.elR.rotation.x = -.85; J.shR.rotation.z = .12 } } // torch in the right hand
+    if (S.hasTorch) { if (S.flash) { J.shL.rotation.x = Math.max(-1.6, Math.min(-.25, -.9 - (AV.pitch || 0) * .75)); J.elL.rotation.x = -.55; J.shL.rotation.z = -.3 } else { J.shL.rotation.x = -.3; J.elL.rotation.x = -.9; J.shL.rotation.z = -.1 } } // torch hand (shows on the right in first person): aimed where you look while on, carried low while off
     return }
   J.hips.position.y = .5; J.hipL.rotation.x = J.hipR.rotation.x = -1.45; J.knL.rotation.x = J.knR.rotation.x = 1.45; J.hipL.rotation.z = .05; J.hipR.rotation.z = -.05; J.spine.rotation.x = .08;
   if (mode === 'type') { J.shL.rotation.x = J.shR.rotation.x = -.75; J.elL.rotation.x = J.elR.rotation.x = -.9; J.shL.rotation.z = .12; J.shR.rotation.z = -.12; J.neck.rotation.x = .12; const t = performance.now() / 120; J.elL.rotation.x += Math.sin(t) * .03; J.elR.rotation.x += Math.cos(t * 1.3) * .03 }
@@ -38,7 +38,7 @@ function avPose(mode, speed, dt) { const J = AV.J; if (!J) return; AV.ph += dt *
   else if (mode === 'eat') { J.shL.rotation.x = -.6; J.elL.rotation.x = -.8; const t = performance.now() / 900; J.shR.rotation.x = -.7 - Math.max(0, Math.sin(t)) * .5; J.elR.rotation.x = -1.2 - Math.max(0, Math.sin(t)) * .9; J.neck.rotation.x = .2 }
   else { J.shL.rotation.x = J.shR.rotation.x = -.35; J.elL.rotation.x = J.elR.rotation.x = -.6 } }
 /* follow the player each frame */
-function avatarTick(dt) { if (!AV.root) return; const r = AV.root; if (S.hasTorch && AV.J && !AV.torch) { const t = torchModel(); t.position.set(0, -.07, .02); t.rotation.x = -.15; const lm = (() => { let m = 1; AV.root.traverse(o => { if (o.isMesh && m === 1) m = o.layers.mask }); return m })(); t.traverse(o => o.layers.mask = lm); AV.J.handR.add(t); AV.torch = t }
+function avatarTick(dt) { if (!AV.root) return; const r = AV.root; if (S.hasTorch && AV.J && !AV.torch) { const t = torchModel(), lm = (() => { let m = 1; AV.root.traverse(o => { if (o.isMesh && o.userData.kc && m === 1) m = o.layers.mask }); return m })(); t.traverse(o => { o.layers.mask = lm; o.userData.dyn = 1 }); t.userData.dyn = 1; scene.add(t); AV.torch = t }
   if (AV.torch) AV.torch.userData.lens.material.emissiveIntensity = S.flash ? 2.2 : 0;
   if (S.mode === 'intro') return; // the intro positions the avatar itself
   if (S.mode !== 'play' || S.hidden || S.ui === 'epi' || (S.hideAnim > 0 && S.hideAnim < 1)) { r.visible = false; return } /* epilogue: the free camera drags P along for the light budget -- the body must not stand inside the shot */ r.visible = true; if (r.scale.x !== 1) r.scale.setScalar(1); /* the car seat shrinks him to .78; back to full height on foot */
@@ -54,5 +54,11 @@ function avatarTick(dt) { if (!AV.root) return; const r = AV.root; if (S.hasTorc
 const FPB = { lean: .32, back: .14 };
 function fpBody(on) { const k = KC.list.find(e => e.root === AV.root); if (!k || !AV.root || !AV.root.visible || S.mode !== 'play' || S.pc || S.seated || !AV.J) return false;
   if (!k.hb) k.hb = k.ent.filter(e => /Head|Neck/.test(e.bn)).map(e => e.b); const lean = AV.reach > 0 ? FPB.lean * .4 : FPB.lean;
-  if (on) { cam.layers.enable(2); AV.fp = [AV.root.position.x, AV.root.position.z, lean]; AV.root.position.x += Math.sin(P.yaw) * FPB.back; AV.root.position.z += Math.cos(P.yaw) * FPB.back; AV.J.spine.rotation.x -= lean; AV.root.updateMatrixWorld(true); kcSync(); k.hb.forEach(b => { b.scale.setScalar(.001); b.updateMatrixWorld(true) }) }
-  else { cam.layers.disable(2); k.hb.forEach(b => b.scale.setScalar(1)); if (AV.fp) { AV.root.position.x = AV.fp[0]; AV.root.position.z = AV.fp[1]; AV.J.spine.rotation.x += AV.fp[2]; AV.fp = null; AV.root.updateMatrixWorld(true); kcSync() } } return true }
+  if (on) { cam.layers.enable(2); AV.fp = [AV.root.position.x, AV.root.position.z, lean]; AV.root.position.x += Math.sin(P.yaw) * FPB.back; AV.root.position.z += Math.cos(P.yaw) * FPB.back; AV.J.spine.rotation.x -= lean; AV.root.updateMatrixWorld(true); kcSync(); torchFollow(); k.hb.forEach(b => { b.scale.setScalar(.001); b.updateMatrixWorld(true) }) }
+  else { cam.layers.disable(2); k.hb.forEach(b => b.scale.setScalar(1)); if (AV.fp) { AV.root.position.x = AV.fp[0]; AV.root.position.z = AV.fp[1]; AV.J.spine.rotation.x += AV.fp[2]; AV.fp = null; AV.root.updateMatrixWorld(true); kcSync(); torchFollow() } } return true }
+
+/* the torch sits in the fist of the visible (Kenney) right hand: placed every frame from the hand bone after the bones were synced,
+   pointing along the forearm -> hand direction, i.e. where the arm aims. Hidden whenever the body is hidden. */
+const TQ = { a: new T.Vector3(), b: new T.Vector3(), d: new T.Vector3(), up: new T.Vector3(0, -1, 0) };
+function torchFollow() { const t = AV.torch; if (!t) return; const hb = AV.kcR && AV.kcR.handB, fb = AV.kcR && AV.kcR.foreB; t.visible = !!(hb && fb && AV.root.visible); if (!t.visible) return;
+  fb.getWorldPosition(TQ.a); hb.getWorldPosition(TQ.b); TQ.d.subVectors(TQ.b, TQ.a).normalize(); t.position.copy(TQ.b).addScaledVector(TQ.d, .085); t.scale.setScalar(1.5); /* gripped in the (chunky) fist: head sticks out in front, tail behind */ t.quaternion.setFromUnitVectors(TQ.up, TQ.d); t.updateMatrixWorld(true) }

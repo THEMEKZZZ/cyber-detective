@@ -127,8 +127,8 @@ function extraProps() {
 
 /* hand torch: black anodised aluminium body with knurled grip rings, flared head with a chrome bezel, glass lens over a reflector,
    rubber tail switch. Built along -Y (head at -Y) so it can hang from a hand joint; ~19 cm long. */
-function torchModel() { const g = G(), al = new T.MeshStandardMaterial({ color: 0x18191c, metalness: .75, roughness: .38 }), kn = new T.MeshStandardMaterial({ color: 0x0e0f11, metalness: .6, roughness: .7 }),
-    cr = new T.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 1, roughness: .18 }), rub = new T.MeshStandardMaterial({ color: 0x0a0a0a, roughness: .95 }), C = (r0, r1, h, n = 20) => new T.CylinderGeometry(r0, r1, h, n);
+function torchModel() { const g = G(), al = new T.MeshStandardMaterial({ color: 0x3a3d42, metalness: .3, roughness: .45 }), kn = new T.MeshStandardMaterial({ color: 0x24262a, metalness: .25, roughness: .7 }), /* no env map: high metalness would render black */
+    cr = new T.MeshStandardMaterial({ color: 0xc8ccd2, metalness: .4, roughness: .25 }), rub = new T.MeshStandardMaterial({ color: 0x0a0a0a, roughness: .95 }), C = (r0, r1, h, n = 20) => new T.CylinderGeometry(r0, r1, h, n);
   P3(g, C(.0145, .0145, .12), al, 0, -.02, 0); for (let i = 0; i < 7; i++) P3(g, C(.0156, .0156, .006, 20), kn, 0, .03 - i * .014, 0); // grip rings
   P3(g, C(.0235, .0155, .045), al, 0, -.1, 0); P3(g, C(.0245, .0245, .008), cr, 0, -.126, 0); // flared head + bezel
   const lens = new T.Mesh(new T.CircleGeometry(.021, 24), new T.MeshStandardMaterial({ color: 0xdfe6ee, metalness: .2, roughness: .05, emissive: 0xfff2d0, emissiveIntensity: 0 })); lens.rotation.x = Math.PI / 2; lens.position.y = -.1305; g.add(lens); g.userData.lens = lens;

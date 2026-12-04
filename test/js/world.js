@@ -161,7 +161,9 @@ function sedan(c, o = {}) { const g = G(), paint = o.paint || sedanPaint(c); WM.
   if (o.hollow) { // our car: open cabin so the interior is visible through the glass
     g.add(extr(sedShape(1.0, 2.66), W, paint)); g.add(extr(sedShape(-2.66, -1.0), W, paint)); { g.add(extr(sedShape(-1.0, 1.0), .05, paint, W / 2 - .02, .015)); g.add(extr(sedShape(-1.0, -.05), .05, paint, -(W / 2 - .02), .015));
       const dp = G(); dp.position.set(1.0, 0, -(W / 2 - .02)); dp.userData.dyn = 1; const dm = extr(sedShape(-.05, 1.0), .05, paint, 0, .015); dm.geometry.translate(-1.0, 0, 0); dp.add(dm);
-      P3(dp, Bx(.14, .025, .012), WM.chrome, -.2, .8, -.045); g.add(dp); g.userData.door = dp } /* driver door hinged at its front edge so it can swing open in the exit cutscene */
+      P3(dp, Bx(.14, .025, .012), WM.chrome, -.2, .8, -.045); { const fz = .0, f = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0), m = P3(dp, Bx(L, .035, .03), paint, (x0 + x1) / 2 - 1.0, (y0 + y1) / 2, fz); m.rotation.z = Math.atan2(y1 - y0, x1 - x0) };
+        /* frameless hardtop door (era-correct): no window frame of its own */ P3(dp, Bx(1.0, .5, .012), WM.int, -.5, .66, .04); P3(dp, Bx(.55, .05, .07), WM.int, -.48, .74, .07) } /* inner door card + armrest */
+      g.add(dp); g.userData.door = dp } /* driver door hinged at its front edge so it can swing open in the exit cutscene */
   } else g.add(extr(sedShape(-2.66, 2.66), W, paint));
   // underside: floor pan + wheel-well liners (no painted tunnel or see-through under the arches)
   P3(g, Bx(5.0, .05, W - .12), WM.blk, 0, .29, 0); for (const ax of [1.55, -1.55]) { const lg = new T.CylinderGeometry(.47, .47, W - .04, 20, 1, true, Math.PI / 2, Math.PI); lg.rotateX(Math.PI / 2); P3(g, lg, WM.blk, ax, .37, 0) }
@@ -181,7 +183,12 @@ function sedan(c, o = {}) { const g = G(), paint = o.paint || sedanPaint(c); WM.
     if (!o.hollow) for (const x of [1.02, -.32, -1.03]) P3(g, Bx(.007, x === 1.02 ? .5 : .55, .006), WM.blk, x, x === 1.02 ? .66 : .645, z); // door shut-lines
     else if (sd > 0) for (const x of [1.0, -.32, -1.03]) P3(g, Bx(.007, .55, .006), WM.blk, x, .645, z);
     if (!(o.hollow && sd < 0)) P3(g, Bx(.14, .025, .012), WM.chrome, .82, .8, z + sd * .005); P3(g, Bx(.14, .025, .012), WM.chrome, -.5, .8, z + sd * .005); // handles
-    P3(g, Bx(4.86, .022, .01), WM.chrome, 0, .72, z + sd * .006); P3(g, Bx(2.1, .03, .01), WM.chrome, 0, .345, z + sd * .006); P3(g, Bx(2.66, .016, .016), WM.chrome, -.23, .958, sd * (W / 2 + .025)); // body side, rocker, belt chrome
+    /* body side, rocker and belt chrome (a touch thicker so they do not break up into dashes). On our car's driver side the part over
+       the door lives on the hinged door, so nothing is left floating in the air when the door swings open */
+    const strip = (x0, x1, y, h, d, zz) => { const dp = o.hollow && sd < 0 && g.userData.door, D0 = -.05, D1 = 1.0; if (!dp || x1 <= D0 || x0 >= D1) { P3(g, Bx(x1 - x0, h, d), WM.trim, (x0 + x1) / 2, y, zz); return }
+      if (x0 < D0) P3(g, Bx(D0 - x0 - .01, h, d), WM.trim, (x0 + D0 - .01) / 2, y, zz); if (x1 > D1) P3(g, Bx(x1 - D1 - .01, h, d), WM.trim, (x1 + D1 + .01) / 2, y, zz);
+      const a0 = Math.max(x0, D0), a1 = Math.min(x1, D1); P3(dp, Bx(a1 - a0, h, d), WM.trim, (a0 + a1) / 2 - dp.position.x, y, zz - dp.position.z) };
+    WM.trim = WM.trim || MC(0xb9bdc2, .45, { metalness: .5 }); strip(-2.43, 2.43, .72, .03, .014, z + sd * .008); strip(-1.05, 1.05, .345, .034, .014, z + sd * .008); strip(-1.56, 1.1, .958, .02, .02, sd * (W / 2 + .025));
     for (const ax of [1.55, -1.55]) { const lip = new T.Mesh(new T.TorusGeometry(.47, .013, 4, 18, Math.PI), WM.chrome); lip.position.set(ax, .37, z); g.add(lip) } // arch lips
     const mg = G(); P3(mg, Cy(.012, .09, 6), WM.chrome, 0, .045, 0); P3(mg, RG(.15, .085, .05, .025), WM.chrome, -.02, .11, sd * .025); mg.position.set(1.0, .94, sd * (W / 2 + .03)); g.add(mg) } // door mirrors
   // front: grille housing, quad lamps in bezels, parking lamps, hood ornament

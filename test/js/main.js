@@ -76,7 +76,7 @@ function move(dt) { if (S.ui) { VX = VZ = 0; return } /* no walking while any ov
   const tx = (-Math.sin(P.yaw) * f + Math.cos(P.yaw) * r) / l * tv, tz = (-Math.cos(P.yaw) * f - Math.sin(P.yaw) * r) / l * tv, k = Math.min(1, dt * 8); VX += (tx - VX) * k; VZ += (tz - VZ) * k;
   const dx = VX * dt, dz = VZ * dt; if (!hit(P.x + dx, P.z)) P.x += dx; else VX = 0; if (!hit(P.x, P.z + dz)) P.z += dz; else VZ = 0; const sp = Math.hypot(VX, VZ); bob += sp * dt * 2.6; stp += sp * dt;
   const st = STAIR, inS = P.x > st.x0 && P.x < st.x1 && P.z > st.z0 && P.z < st.z1;
-  if (stp > (run ? 1.0 : .7)) { stp = 0; const rm = roomAt(plLevel(), P.x, P.z), kind = inS ? 'stair' : rm === 'ext' ? 'out' : (rm === 'store' || rm === 'bath' || rm === 'kitchen') ? 'hard' : 'wood'; stepSound(kind, run); noise(P.x, P.z, plLevel(), run ? .75 : inS ? .4 : .25) }
+  if (stp > (run ? 1.0 : .7)) { stp = 0; const rm = roomAt(plLevel(), P.x, P.z), kind = inS ? 'stair' : rm === 'ext' ? (Math.abs(P.x - 3.7) < .75 && P.z > 10 && P.z < 16.5 || P.z > 15.6 || P.z < 10.4 && P.z > 9.6 ? 'out' : 'grass') : (rm === 'store' || rm === 'bath' || rm === 'kitchen') ? 'hard' : 'wood'; /* lawn vs front path / porch / sidewalk */ stepSound(kind, run); noise(P.x, P.z, plLevel(), run ? .75 : inS ? .4 : .25) }
   const tg = inS ? cl(FY[1] * (st.z1 - P.z) / (st.z1 - st.z0), 0, FY[1]) : (PY > 1.6 ? FY[1] : 0); PY += (tg - PY) * Math.min(1, dt * 14);
 }
 function pickIT() { let b = null, bs = .74; const ex = P.x, ey = PY + 1.62, ez = P.z, fx = -Math.sin(P.yaw) * Math.cos(P.pitch), fy = Math.sin(P.pitch), fz = -Math.cos(P.yaw) * Math.cos(P.pitch); for (const it of IT) { if (it.l !== plLevel()) continue; const dx = it.x - ex, dy = it.y - ey, dz = it.z - ez, d = Math.hypot(dx, dy, dz); if (d > it.r) continue; const dot = (dx * fx + dy * fy + dz * fz) / d, a0 = Math.acos(Math.min(1, dot)), ang0 = a0 - Math.atan((it.rad || .12) / Math.max(d, .2)), ang = ang0 < 0 ? -10 + a0 : ang0; /* hit = crosshair inside the object's angular size; among hits the most centred wins, otherwise the nearest edge */ if (it.tol !== undefined && ang0 > it.tol) continue; /* small items (key) have a tight aim tolerance */ if (ang < bs && it.lab()) { bs = ang; b = it } } return b }
@@ -130,7 +130,7 @@ function loop(now) {
     if (S.pc) pcPointer();
   } else if (S.mode === 'intro') { introTick(dtr); if (INTRO.phase === 4) { $('#hint').textContent = '[E] ลงจากรถ'; $('#hint').style.display = 'block' } else $('#hint').style.display = 'none' }
   else $('#hint').style.display = 'none';
-  lights(); audioTick(dt); loopsTick(); avatarTick(dtr); if (AV.root) AV.root.updateMatrixWorld(true); /* bones copy this frame's joints (was one frame late -> the driver jittered inside the moving car) */ kcSync();
+  lights(); audioTick(dt); loopsTick(); avatarTick(dtr); if (AV.root) AV.root.updateMatrixWorld(true); /* bones copy this frame's joints (was one frame late -> the driver jittered inside the moving car) */ kcSync(); torchFollow();
   for (const c of CLOCKS) { const m = S.t / 12 + 22 * 60; c.mh.rotation.z = -(m % 60) / 60 * Math.PI * 2; c.hh.rotation.z = -(m / 60 % 12) / 12 * Math.PI * 2 }
   if (ROUTER) ROUTER.userData.leds.forEach((l, i) => l.visible = S.power && !S.laptopUnplugged && Math.random() > .3 * (i % 3));
   if (window.HCAM && !S.laptopUnplugged) HCAM.visible = (now / 700 | 0) % 2 === 0;

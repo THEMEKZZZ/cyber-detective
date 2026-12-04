@@ -122,12 +122,18 @@ function aiPose(dt, moving) {
   J.hipL.rotation.x = Math.sin(ph) * .55 * sp; J.hipR.rotation.x = -Math.sin(ph) * .55 * sp; J.knL.rotation.x = Math.max(0, -Math.sin(ph - .9)) * (.9 + run * .4) * sp; J.knR.rotation.x = Math.max(0, Math.sin(ph - .9)) * (.9 + run * .4) * sp;
   J.shL.rotation.x = -Math.sin(ph) * .45 * sp; J.elL.rotation.x = -(.15 + .25 * sp + run * .6); J.hips.position.y = .95 + Math.abs(Math.cos(ph)) * .03 * sp - run * .04; J.spine.rotation.x = .05 + run * .18 + (AI.st === 'CHECKING_ROOM' ? .08 : 0);
   if (AI.st === 'STARTLED') { J.shL.rotation.x = J.shR.rotation.x = -2.1; J.elL.rotation.x = J.elR.rotation.x = -.7; J.shL.rotation.z = .3; J.shR.rotation.z = -.3; J.spine.rotation.x = -.28; J.neck.rotation.x = -.2 } // flinch
-  if (AI.sneak && moving) { J.hips.position.y -= .16; J.spine.rotation.x += .3; J.knL.rotation.x += .4; J.knR.rotation.x += .4 } // sneaking, bent low between hiding spots
-  if (AI.lurk && !moving) { J.hips.position.y = .74; J.hipL.rotation.x = J.hipR.rotation.x = -.75; J.knL.rotation.x = J.knR.rotation.x = 1.2; J.spine.rotation.x = .35 } // half-crouched, lurking in cover
+  /* posture blends are eased (no snapping between walk / sneak / crouch / an action), and he turns to face things gradually */
+  const ek = Math.min(1, dt * 5), W = AI.pw || (AI.pw = { sn: 0, lk: 0, look: 0, listen: 0, car: 0, meter: 0 }), act = moving ? null : AI.act;
+  W.sn += ((AI.sneak && moving ? 1 : 0) - W.sn) * ek; W.lk += ((AI.lurk && !moving ? 1 : 0) - W.lk) * ek; for (const a of ['look', 'listen', 'car', 'meter']) W[a] += ((act === a ? 1 : 0) - W[a]) * ek;
+  if (!moving && AI.yawT != null) { AI.yaw = lerpA(AI.yaw, AI.yawT, Math.min(1, dt * 2.5)); r.rotation.y = AI.yaw }
+  J.hips.position.y -= .16 * W.sn; J.spine.rotation.x += .3 * W.sn; J.knL.rotation.x += .4 * W.sn; J.knR.rotation.x += .4 * W.sn; // sneaking, bent low between stops
+  const mix = (o, p, v, w) => { o[p] = o[p] * (1 - w) + v * w };
+  mix(J.hips.position, 'y', .74, W.lk); mix(J.hipL.rotation, 'x', -.75, W.lk); mix(J.hipR.rotation, 'x', -.75, W.lk); mix(J.knL.rotation, 'x', 1.2, W.lk); mix(J.knR.rotation, 'x', 1.2, W.lk); mix(J.spine.rotation, 'x', .35, W.lk); // half-crouched in cover
+  mix(J.spine.rotation, 'x', .22, W.listen); mix(J.spine.rotation, 'x', .45, W.car); mix(J.hips.position, 'y', .82, W.meter); mix(J.knL.rotation, 'x', .6, W.meter); mix(J.knR.rotation, 'x', .6, W.meter); mix(J.hipL.rotation, 'x', -.35, W.meter); mix(J.hipR.rotation, 'x', -.35, W.meter);
   // right arm: torch forward when searching, reach for doors / wardrobe
-  const reach = Math.max(AI.reach, AI.st === 'OPENING_WARDROBE' ? 1 : 0), hold = AI.torch ? .9 : 0; J.shR.rotation.x = -Math.max(hold, reach * 1.35, Math.sin(ph) * .45 * sp); J.elR.rotation.x = -(.2 + (hold ? .25 : 0)); J.torch.intensity = AI.torch ? 2.6 : 0;
+  const reach = Math.max(AI.reach, AI.st === 'OPENING_WARDROBE' ? 1 : 0, W.meter * .75, W.listen * .5), hold = AI.torch ? .9 : 0; J.shR.rotation.x = -Math.max(hold, reach * 1.35, Math.sin(ph) * .45 * sp); J.elR.rotation.x = -(.2 + (hold ? .25 : 0)); J.torch.intensity = AI.torch ? 2.6 : 0;
   // breathing + head look + eyes + blink
-  J.torso.scale.x = 1 + Math.sin(performance.now() / 900) * .012; const lookYaw = AI.look + (AI.st === 'OBSERVING' && AI.watchPlayer ? cl(Math.atan2(P.x - AI.x, P.z - AI.z) - AI.yaw, -1, 1) : 0); J.neck.rotation.y = lerpA(J.neck.rotation.y, lookYaw * .6, Math.min(1, dt * 4)); J.head.rotation.y = J.neck.rotation.y * .6; J.head.rotation.x = AI.st === 'CHECKING_ROOM' ? Math.sin(AI.t * .7) * .15 : 0;
+  J.torso.scale.x = 1 + Math.sin(performance.now() / 900) * .012; const lookYaw = AI.look + (AI.st === 'OBSERVING' && AI.watchPlayer ? cl(Math.atan2(P.x - AI.x, P.z - AI.z) - AI.yaw, -1, 1) : 0); J.neck.rotation.y = lerpA(J.neck.rotation.y, lookYaw * .6, Math.min(1, dt * 4)); J.head.rotation.y = J.neck.rotation.y * .6; J.head.rotation.x = (AI.st === 'CHECKING_ROOM' ? Math.sin(AI.t * .7) * .15 : 0) - .42 * W.look * (1 - .5 * W.lk) + .35 * W.car + .25 * W.meter; J.neck.rotation.x = -.2 * W.look; J.head.rotation.z = .38 * W.listen; /* look up for the lit window / ear to the door / peer into the car / study the wall */
   for (const e of J.eyes) e.rotation.y = cl(lookYaw * .5, -.4, .4); const blink = (performance.now() % 4200) < 120; for (const l of J.lids) l.scale.y = blink ? 2.4 : 1;
 }
 function creakAt(x, z, l) { soundAt(x, FY[l] + 1, z, 'creak') } function noiseOut() { }

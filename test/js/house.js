@@ -88,7 +88,10 @@ function dr(l, ax, k, c, open = 0, lock = 0, sgn = -1) {
 function hasKeyFor(d) { return (d.keyId === 'office' && S.key) || (d.keyId === 'back' && S.backKey) }
 function lockToggle(d) { if (!d || d.keyId !== 'back' || !S.backKey || d.open) return false; d.lock = d.lock ? 0 : 1; tone(900, .05, 'square', .1); tone(600, .08, 'square', .08, .12); sub(d.lock ? 'ล็อกประตูแล้ว... แกร๊ก' : 'ปลดล็อกแล้ว'); noise(d.x, d.z, d.l, .2); return true }
 function doorAct(d) { const hasKey = hasKeyFor(d); if (d.lock && !hasKey) { sub('ประตูล็อกอยู่'); rattle(); noise(d.x, d.z, d.l, .4); return } if (d.lock && hasKey) { d.lock = 0; sub('ไขกุญแจได้แล้ว... แกร๊ก'); tone(900, .05, 'square', .1); tone(600, .08, 'square', .08, .12); if (window.progress && d.keyId === 'office') progress('unlock_office') } if (d.open && Math.hypot(P.x - d.x, P.z - d.z) < .7) { sub('มีอะไรขวางอยู่'); return } d.open = !d.open; creak(); noise(d.x, d.z, d.l, .55) }
-function doors(dt) { for (const d of DOORS) { d.a += ((d.open ? 1 : 0) - d.a) * Math.min(1, dt * 4); d.g.rotation.y = d.base + (d.ax === 'x' ? d.sgn : 1) * 1.5 * d.a; d.cb.off = d.a > .4; if (d.co) d.co.off = d.a < .7 } }
+function doors(dt) { for (const d of DOORS) { d.a += ((d.open ? 1 : 0) - d.a) * Math.min(1, dt * 4); const th = d.base + (d.ax === 'x' ? d.sgn : 1) * 1.5 * d.a; d.g.rotation.y = th; d.cb.off = d.a > .12;
+    if (d.co) { /* the leaf blocks at every angle, not only when fully open (no slipping through a half-open door); skipped while the player stands in its sweep so nobody gets trapped */
+      const hx = d.g.position.x, hz = d.g.position.z, ex = hx + Math.cos(th) * .985, ez = hz - Math.sin(th) * .985, x0 = Math.min(hx, ex) - .04, x1 = Math.max(hx, ex) + .04, z0 = Math.min(hz, ez) - .04, z1 = Math.max(hz, ez) + .04;
+      d.co.x0 = x0; d.co.x1 = x1; d.co.z0 = z0; d.co.z1 = z1; const pl = PY > 1.6 ? 1 : 0, inP = pl === d.l && P.x > x0 - .25 && P.x < x1 + .25 && P.z > z0 - .25 && P.z < z1 + .25; d.co.off = d.a < .12 || (d.a < .95 && inP) } } }
 /* ---------- rooms: ceiling fixture + light, wall switches ---------- */
 function room(id, x, l, z, on, I = 1.3, c = 0xffc483, kind = 'shade') {
   const y = FY[l] + WH, li = new T.PointLight(c, I, 9, 2); li.position.set(x, y - .55, z); scene.add(li);

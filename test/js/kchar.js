@@ -21,6 +21,7 @@ function kcAttach(r, skinPng, tint, ready) { if (!r || !T.FBXLoader) return; kcF
   const sl = side(J.shL), hl = (rel(J.hipL).x > 0) === (B.LeftUpLeg.getWorldPosition(new T.Vector3()).applyMatrix4(rp).x > 0) ? 'Left' : 'Right', o2 = n => n === 'Left' ? 'Right' : 'Left';
   const map = [[J.hips, 'Hips'], [J.spine, 'Spine'], [J.neck, 'Neck'], [J.head, 'Head'], [J.shL, sl + 'Arm', J.elL], [J.elL, sl + 'ForeArm'], [J.shR, o2(sl) + 'Arm', J.elR], [J.elR, o2(sl) + 'ForeArm'],
     [J.hipL, hl + 'UpLeg', J.knL], [J.knL, hl + 'Leg'], [J.hipR, o2(hl) + 'UpLeg', J.knR], [J.knR, o2(hl) + 'Leg']].filter(e => e[0] && B[e[1]]);
+  { const fb = B[sl + 'ForeArm']; r.foreB = fb; r.handB = fb && fb.children.find(c => c.isBone) } /* the hand that shows on the right of the first-person view (rig 'L' side), for the hand-held torch */
   const rootQ = o.getWorldQuaternion(new T.Quaternion()); const ent = map.map(([j, bn, jc]) => { const b = B[bn]; const Rb = rq.clone().multiply(b.getWorldQuaternion(new T.Quaternion())); let A = new T.Quaternion();
     const child = b.children.find(c => c.isBone && !/end|Thumb|Index|Toes|Shoulder/.test(c.name)) || null;
     if (jc && child) { const kd = rel(child).sub(rel(b)).normalize(), od = rel(jc).sub(rel(j)).normalize(); A.setFromUnitVectors(kd, od) } return { j, b, Rb, A, bn } });
@@ -39,4 +40,4 @@ function kcSkin(v) { const c = document.createElement('canvas'); c.width = c.hei
     g.fillStyle = '#34363c'; g.fillRect(0, 118, 152, 138); g.fillStyle = '#3a3c44'; g.fillRect(152, 176, 104, 80); g.fillStyle = '#2a2622'; g.fillRect(158, 28, 50, 86);
     g.fillStyle = '#c8b8a8'; g.fillRect(0, 0, 152, 118); g.globalCompositeOperation = 'source-over' } t.needsUpdate = true };
   img.src = window.KENNEY_SKIN || 'models/kenney/humanMaleA.png'; return t }
-function kcInit() { kcAttach(NPC, 'intruder', 0xa8a6a2); kcAttach(GHOST, 'intruder', 0xa8a6a2); /* intruder: same body, own clothes */ kcAttach({ root: AV.root, J: AV.J }, 'player', 0xffffff) }
+function kcInit() { kcAttach(NPC, 'intruder', 0xa8a6a2); kcAttach(GHOST, 'intruder', 0xa8a6a2); /* intruder: same body, own clothes */ kcAttach(AV.kcR = { root: AV.root, J: AV.J }, 'player', 0xffffff) }

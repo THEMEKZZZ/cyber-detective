@@ -145,7 +145,9 @@ let simMouse = 0; addEventListener('mousemove', e => { if (S.hidden) simMouse +=
 addEventListener('keydown', e => { if (S.hidden && !e.repeat && /Key[WASD]|ShiftLeft/.test(e.code)) simMouse += 220; if (S.hidden && e.code === 'KeyC') micCalibrate() });
 /* too loud in a hiding spot: first he stops and listens (warning), keep it up and he walks straight to you -> jumpscare.
    On another floor / far away, a loud noise only makes him come and check. Applies to every hide, including the first. */
-function noiseTick(dt) { if (!S.hidden || S.mode !== 'play' || !AI.visible || ['JUMPSCARE', 'GAME_OVER', 'OPENING_WARDROBE'].includes(AI.st)) { if (!S.hidden) { S.loudT = 0; S.heardWarn = 0; S.comingT = 0 } return }
+function hideThoughts() { if (!S.hidden || !AI.visible || S.mode !== 'play') return; const pl = PY > 1.6 ? 1 : 0, same = AI.l === pl && roomAt(pl, AI.x, AI.z) === roomAt(pl, P.x, P.z);
+  if (same && !S.wasSame) { S.hideIn = (S.hideIn || 0) + 1; if (S.hideIn === 1) think('hin', 'มันเข้ามาในห้องแล้ว... อย่าขยับ อย่าหายใจแรง', .3, 3) } if (!same && S.wasSame && S.hideIn === 1) think('hout', 'ไปแล้ว... ใช่ไหม? อย่าเพิ่งออกไป', .8, 3); S.wasSame = same }
+function noiseTick(dt) { if (!S.hidden || S.mode !== 'play' || !AI.visible || ['JUMPSCARE', 'GAME_OVER', 'OPENING_WARDROBE'].includes(AI.st)) { if (!S.hidden) { S.loudT = 0; S.heardWarn = 0; S.comingT = 0; S.wasSame = 0 } return }
   const thr = OPT.diff === 'hard' ? .45 : .6, loud = S.noiseLvl > thr; S.loudT = loud ? S.loudT + dt : Math.max(0, (S.loudT || 0) - dt * .6);
   const pl = PY > 1.6 ? 1 : 0, same = AI.l === pl && roomAt(pl, AI.x, AI.z) === roomAt(pl, P.x, P.z), d = Math.hypot(AI.x - P.x, AI.z - P.z);
   if (same) { if (S.loudT > .45 && !S.heardWarn) { S.heardWarn = 1; AI.path = []; aiSet('CHECKING_ROOM', { wait: 3 }); AI.yaw = Math.atan2(P.x - AI.x, P.z - AI.z); sub('...เขาหยุดนิ่ง แล้วหันมาทางนี้ — เงียบไว้!'); burst(500, 200, .25, .08, 'bandpass', 2) }
@@ -157,7 +159,7 @@ function micTick(dt) {
   else { // simulated: breathing baseline, cloth noise from moving, hold breath with Space (limited)
     S.holdBreath = keys.Space && MIC.breath > 0; MIC.breath = cl(MIC.breath + (S.holdBreath ? -dt / 7 : dt / 5), 0, 1); let base = S.holdBreath ? .03 : .16 + Math.sin(performance.now() / 600) * .04; if (!S.holdBreath && MIC.breath < .15 && MIC.gasp == null) { MIC.gasp = 1 } if (MIC.gasp > 0) { base = .75 * MIC.gasp; MIC.gasp -= dt * 1.5; if (MIC.gasp <= 0) MIC.gasp = null }
     lvl = cl(base + simMouse / 900, 0, 1); simMouse *= Math.pow(.02, dt) }
-  MIC.lvl += (lvl - MIC.lvl) * Math.min(1, dt * (lvl > MIC.lvl ? 12 : 3)); S.noiseLvl = MIC.lvl; micHud(true); noiseTick(dt);
+  MIC.lvl += (lvl - MIC.lvl) * Math.min(1, dt * (lvl > MIC.lvl ? 12 : 3)); S.noiseLvl = MIC.lvl; micHud(true); noiseTick(dt); hideThoughts();
   MIC.nt = (MIC.nt || 0) + dt; if (MIC.nt > .3) { MIC.nt = 0; if (MIC.lvl > .3) { const [nx, nz] = hideAt(.3); noise(nx, nz, 1, MIC.lvl * 1.25, 'ward') } }
 }
 function micHud(on) { const h = $('#mic'); if (!on) { h.style.display = 'none'; return } h.style.display = 'block'; const l = MIC.lvl || 0, c = l < .3 ? '#5ad05a' : l < .6 ? '#e8c840' : '#ff4a3a', st = l < .3 ? 'เงียบ' : l < .6 ? 'ระวัง' : 'ดังเกินไป!';
