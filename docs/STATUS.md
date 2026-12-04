@@ -45,3 +45,9 @@
 - Wired: footsteps by surface, intruder steps, doors/drawers/wardrobe, fridge, chew, sparks/breaker/power, siren, spotlight, car interior/doors/engine off, messages, dog, car pass, wind, whisper, night ambience (replaces crickets), dread drone, heartbeat, panic breath, jumpscare, sting.
 - Not wired yet: microwave_run, breath_hold, phone_ring.
 - Tested: all 59 files load with no 404/decode errors; story.js 81/81, pc_help 14/14, noise_hide pass. Volume balance not checked by ear.
+
+## V26 (test build)
+- microwave_run wired: hum section (0.1–1.7 s) loops at the microwave while heating; the three-beep section (1.75–4.5 s) plays when it finishes ("ติ๊ง ติ๊ง ติ๊ง").
+- phone_ring: Richard's incoming call in the intro (one ring per 3 s cycle).
+- breath_hold: plays when the intruder leaves the room while you hide in the wardrobe.
+- Synth fallback kept for all three. Tested: hooks fire (unit check), story.js 81/81, noise_hide pass.

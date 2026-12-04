@@ -146,7 +146,7 @@ addEventListener('keydown', e => { if (S.hidden && !e.repeat && /Key[WASD]|Shift
 /* too loud in a hiding spot: first he stops and listens (warning), keep it up and he walks straight to you -> jumpscare.
    On another floor / far away, a loud noise only makes him come and check. Applies to every hide, including the first. */
 function hideThoughts() { if (!S.hidden || !AI.visible || S.mode !== 'play') return; const pl = PY > 1.6 ? 1 : 0, same = AI.l === pl && roomAt(pl, AI.x, AI.z) === roomAt(pl, P.x, P.z);
-  if (same && !S.wasSame) { S.hideIn = (S.hideIn || 0) + 1; if (S.hideIn === 1) think('hin', 'มันเข้ามาในห้องแล้ว... อย่าขยับ อย่าหายใจแรง', .3, 3) } if (!same && S.wasSame && S.hideIn === 1) think('hout', 'ไปแล้ว... ใช่ไหม? อย่าเพิ่งออกไป', .8, 3); S.wasSame = same }
+  if (same && !S.wasSame) { S.hideIn = (S.hideIn || 0) + 1; if (S.hideIn === 1) think('hin', 'มันเข้ามาในห้องแล้ว... อย่าขยับ อย่าหายใจแรง', .3, 3) } if (!same && S.wasSame && S.hideSpot !== 'bed') smp('breath_hold', { vol: .55 }); /* he left the room: the breath you were holding comes out */ if (!same && S.wasSame && S.hideIn === 1) think('hout', 'ไปแล้ว... ใช่ไหม? อย่าเพิ่งออกไป', .8, 3); S.wasSame = same }
 function noiseTick(dt) { if (!S.hidden || S.mode !== 'play' || !AI.visible || ['JUMPSCARE', 'GAME_OVER', 'OPENING_WARDROBE'].includes(AI.st)) { if (!S.hidden) { S.loudT = 0; S.heardWarn = 0; S.comingT = 0; S.wasSame = 0 } return }
   const thr = OPT.diff === 'hard' ? .45 : .6, loud = S.noiseLvl > thr; S.loudT = loud ? S.loudT + dt : Math.max(0, (S.loudT || 0) - dt * .6);
   const pl = PY > 1.6 ? 1 : 0, same = AI.l === pl && roomAt(pl, AI.x, AI.z) === roomAt(pl, P.x, P.z), d = Math.hypot(AI.x - P.x, AI.z - P.z);

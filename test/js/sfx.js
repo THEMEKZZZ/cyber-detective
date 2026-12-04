@@ -15,7 +15,9 @@ function smpPick(base) { const v = [1, 2, 3].map(i => base + '_' + i).filter(k =
 function smp(base, o = {}) { if (!AC || !AUD.ok) return false; const k = smpPick(base); if (!k) return false; const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = SMP.buf[k]; s.playbackRate.value = o.rate || 1; g.gain.value = o.vol == null ? 1 : o.vol; s.connect(g);
   let out = o.dest || SFX; if (o.at) { const pn = AC.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = o.ref || 1.2; pn.rolloffFactor = 1.3; pn.positionX.value = o.at[0]; pn.positionY.value = o.at[1]; pn.positionZ.value = o.at[2]; pn.connect(out); out = pn }
   else if (o.pan != null && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = o.pan; p.connect(out); out = p }
-  g.connect(out); s.start(AC.currentTime + (o.delay || 0)); if (o.stopAfter) s.stop(AC.currentTime + (o.delay || 0) + o.stopAfter); return true }
+  if (o.loop) { s.loop = true; s.loopStart = o.ls || 0; s.loopEnd = o.le || s.buffer.duration } /* o.ls/o.le: loop only part of the file */
+  const t0 = AC.currentTime + (o.delay || 0); g.connect(out); s.start(t0, o.offset || 0); const len = o.dur || o.stopAfter; /* o.offset/o.dur: play one section of the file */
+  if (len) { if (o.fade) g.gain.setTargetAtTime(0, t0 + len - .12, .035); s.stop(t0 + len) } return o.handle ? { s, g } : true }
 /* looping beds (heartbeat, panic breath, dread drone, night ambience, car interior): started once the file is decoded, level driven by audioTick */
 function smpLoop(name, dest) { const L = SMP.loops[name]; if (L) return L; if (!SMP.buf[name] || !AC) return null; const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = SMP.buf[name]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(dest || MG); s.start(); return SMP.loops[name] = { s, g } }
 function smpLoopSet(name, level, rate, dest) { const L = smpLoop(name, dest); if (!L) return false; L.g.gain.setTargetAtTime(level, AC.currentTime, .35); if (rate) L.s.playbackRate.setTargetAtTime(rate, AC.currentTime, .5); return true }
@@ -28,6 +30,10 @@ function smpLoopSet(name, level, rate, dest) { const L = smpLoop(name, dest); if
   SND.drawerClose = () => smp('drawer_close', { vol: .8 }) || burst(220, 110, .2, .08, 'lowpass', 1);
   const _mt = msgTone; msgTone = inChat => smp('msg_receive', { vol: inChat ? .35 : .75 }) || _mt(inChat);
   const _dog = dogBark; dogBark = () => smp('dog_bark_far', { vol: .35, at: [rr(-25, 25), 1, rr(20, 40)], ref: 6 }) || _dog();
+  /* microwave_run.mp3 = hum 0-1.75 s, three beeps 1.75-4.5 s, hum again: the hum part loops while heating (loopsTick), the beep part plays when done */
+  const _mwb = SND.mwBeep; SND.mwBeep = () => smp('microwave_run', { vol: .75, offset: 1.75, dur: 2.75, fade: 1, at: [9.9, 1.05, HD - .4], ref: 1.5 }) || _mwb();
+  /* Richard's incoming call: one ring of the recorded ringtone per ring cycle (3 s) */
+  const _ring = ringOnce; ringOnce = () => smp('phone_ring', { vol: .6, dur: 1.9, fade: 1 }) || _ring();
   const _car = carPass; carPass = () => smp('car_pass', { vol: .5 }) || _car();
   const _eOn = engineOn, _eSet = engineSet, _eOff = engineOff;
   engineOn = () => { if (smpLoopSet('car_interior', .55, 1, SFX)) { INTRO.engS = 1; return } _eOn() };
