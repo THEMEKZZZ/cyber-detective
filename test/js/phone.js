@@ -18,13 +18,15 @@ function phoneInit() { if (S.msgs) return; S.msgs = {}; S.unread = {}; THREADS.f
 /* push a message into a thread (from story beats). quick: [[label, replyText, followUp?]] */
 function msgPush(id, text, quick, silent) { phoneInit(); const th = THREADS.find(t => t.id === id); S.msgs[id].push({ from: 'them', t: text, time: fmt() }); if (quick) PH.replies[id] = quick;
   if (!(PH.open && PH.thread === id)) S.unread[id] = (S.unread[id] || 0) + 1; if (silent) return phoneHud();
-  notify(th, text, id); phoneHud(); (window.DBGLOG || []).push('msg ' + id) }
+  if (PH.open && PH.thread === id) { msgTone(1); phoneDraw() } else notify(th, text, id); /* reading that chat already: no banner, just the soft in-chat sound */ phoneHud(); (window.DBGLOG || []).push('msg ' + id) }
+/* message sounds (synthesised, original): banner = bright three-note chime, in-chat = single soft pop */
+function msgTone(inChat) { if (inChat) { tone(1568, .05, 'sine', .05); return } tone(1175, .09, 'sine', .08); tone(1568, .09, 'sine', .07, .1); tone(2093, .16, 'sine', .06, .2) }
 /* Windows/phone-style notification toasts: right edge, avatar, sender, 2-line preview, time; slide in, stack (max 3), short chime.
    Click a toast (or press [P]) to open that conversation. */
 function notify(th, text, threadId) { const box = $('#ntf'); if (!box) return; const t = document.createElement('div'); t.className = 'nt';
-  t.innerHTML = `<i style="background:${th.av}">${th.ini}</i><div><b></b><p></p><small>${fmt()} · [P] เปิดอ่าน</small></div>`; t.querySelector('b').textContent = th.name; t.querySelector('p').textContent = text;
+  t.innerHTML = `<div class="nh"><span class="ap">💬</span>ข้อความ<span class="nw">ตอนนี้</span></div><div class="nb"><i style="background:${th.av}">${th.ini}</i><div><b></b><p></p></div></div><small>[P] เปิดอ่าน</small>`; t.querySelector('b').textContent = th.name; t.querySelector('p').textContent = text;
   t.onclick = () => { if (S.paused && S.mode === 'play') { pause(false); lock() } /* mouse was free: the game was paused; resume and open */ if (S.ui) return; phoneOpen(); if (threadId) { PH.thread = threadId; S.unread[threadId] = 0; phoneDraw() } }; box.prepend(t); while (box.children.length > 3) box.lastChild.remove();
-  requestAnimationFrame(() => t.classList.add('in')); tone(988, .06, 'sine', .07); tone(1319, .1, 'sine', .06, .08); setTimeout(() => { t.classList.remove('in'); t.classList.add('out'); setTimeout(() => t.remove(), 450) }, 8000) }
+  requestAnimationFrame(() => t.classList.add('in')); msgTone(0); setTimeout(() => { t.classList.remove('in'); t.classList.add('out'); setTimeout(() => t.remove(), 450) }, 8000) }
 function phoneHud() { const n = Object.values(S.unread || {}).reduce((a, b) => a + b, 0); const e = $('#phb'); if (!e) return; e.style.display = S.mode === 'play' ? 'block' : 'none'; e.innerHTML = '📱 [P]' + (n ? ' <b>' + n + '</b>' : '') }
 function phoneOpen() { if (S.ui || S.mode !== 'play') return; phoneInit(); PH.open = 1; PH.thread = null; S.ui = 'phone'; for (const k in keys) keys[k] = 0; $('#ntf').innerHTML = ''; tone(900, .03, 'square', .03); phoneDraw(); phoneShow(1) }
 function phoneClose() { if (S.ui !== 'phone') return; PH.open = 0; S.ui = null; phoneShow(0); for (const k in keys) keys[k] = 0; phoneHud(); if (!locked && !S.noLock && S.mode === 'play') pause(true) }
@@ -45,7 +47,7 @@ function phoneKey(e) { if (e.code === 'KeyP' || e.code === 'Escape') { phoneClos
     while (!S.msgs[THREADS[PH.sel].id].length) PH.sel = (PH.sel + 1) % THREADS.length;
     if (e.code === 'KeyE' || e.code === 'Enter') { PH.thread = THREADS[PH.sel].id; S.unread[PH.thread] = 0; PH.scroll = 0; tone(700, .03, 'square', .03) } }
   else { if (e.code === 'KeyQ' || e.code === 'Backspace') PH.thread = null; const q = PH.replies[PH.thread], n = +e.code.replace('Digit', '');
-    if (q && n >= 1 && n <= q.length) { const r = q[n - 1]; delete PH.replies[PH.thread]; S.msgs[PH.thread].push({ from: 'me', t: r[1], time: fmt(), img: r[4] ? r[4]() : undefined }); tone(1100, .04, 'sine', .04); const th = PH.thread; if (r[2]) { (PH.typing = PH.typing || {})[th] = 1; after(r[2][0], () => { PH.typing[th] = 0; msgPush(th, r[2][1], r[2][2]) }) } if (r[3]) r[3]() } }
+    if (q && n >= 1 && n <= q.length) { const r = q[n - 1]; delete PH.replies[PH.thread]; S.msgs[PH.thread].push({ from: 'me', t: r[1], time: fmt(), img: r[4] ? r[4]() : undefined }); tone(1100, .04, 'sine', .04); const th = PH.thread; if (r[2]) { (PH.typing = PH.typing || {})[th] = 1; after(Math.min(r[2][0], 1.2 + r[2][1].length * .025), () => { PH.typing[th] = 0; msgPush(th, r[2][1], r[2][2]) }) } if (r[3]) r[3]() } }
   phoneDraw() }
 addEventListener('wheel', e => { if (S.ui !== 'phone' || !PH.thread) return; PH.scroll = Math.max(0, PH.scroll + (e.deltaY < 0 ? 60 : -60)); phoneDraw() }, { passive: true });
 

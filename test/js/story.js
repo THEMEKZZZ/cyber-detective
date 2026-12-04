@@ -222,7 +222,7 @@ function epilogue(good, done) { const el = document.getElementById('epi') || Obj
     P.x = p[0]; P.z = p[2]; PY = p[1] > FY[1] ? FY[1] : 0; /* light budget + floor culling follow the shot */ cam.position.set(p[0], p[1] + h, p[2]); cam.lookAt(lk[0], lk[1], lk[2]); if (cam.fov !== 55) { cam.fov = 55; cam.updateProjectionMatrix() } };
   const iv = setInterval(() => { t += .05; shotT += .05; if (t > 10.5) show() }, 50);
   function outro() { fading = 1; tx.style.opacity = 0; bl.style.transition = 'opacity 4s'; bl.style.opacity = 1; mus.fade(6);
-    setTimeout(() => { tt.innerHTML = '<div style="font-size:34px;letter-spacing:6px;color:#ddd">CYBER DETECTIVE</div><div style="margin-top:14px;color:#9a9a9a;font-size:17px">รอดมาได้... แต่ไม่เคยลืม</div>'; tt.style.opacity = 1 }, 4200);
+    setTimeout(() => { tt.innerHTML = '<div class="tc"><div class="tt">CYBER DETECTIVE</div><div class="tn">CASE FILE 1407</div><div class="cr"><span>Create &amp; Developed by</span><b>Khanchana Phudpueak</b><span>game creator</span></div></div>'; tt.style.opacity = 1 }, 4200);
     setTimeout(() => { tt.style.opacity = 0 }, 10500); setTimeout(fin, 12500) }
   function fin() { if (S.ui !== 'epi') return; clearInterval(iv); removeEventListener('keydown', key, true); mus.stop(); el.style.display = 'none'; S.ui = null; EPI.cam = null; ['#hud', '#obj', '#sub', '#hint', '#ntf', '#phb', '#pchint'].forEach(q => { const e = document.querySelector(q); if (e) e.style.visibility = '' }); done() }
   addEventListener('keydown', key, true); EPI.fin = fin; show() }
