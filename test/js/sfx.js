@@ -13,7 +13,9 @@ function smpOnset(d) { const a = d.getChannelData(0), w = Math.max(1, d.sampleRa
   for (let i = 0; i + w <= a.length; i += w) { let s = 0; for (let j = i; j < i + w; j++) s += a[j] * a[j]; s /= w; e.push(s); if (s > pk) pk = s }
   const k = e.findIndex(v => v > pk * .01); return Math.max(0, k * w / d.sampleRate - .015) }
 function sfxLoad() { if (SMP.loading || !AC) return; SMP.loading = 1; const v = (document.querySelector('script[src*="sfx.js"]') || {}).src || ''; const q = (v.match(/\?v=\d+/) || [''])[0];
-  for (const n of SFX_LIST) fetch('sfx/' + n + '.mp3' + q).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => AC.decodeAudioData(b)).then(d => { SMP.buf[n] = d; SMP.on[n] = smpOnset(d); SMP.n++ }).catch(() => { }) }
+  /* the download (file://) build cannot fetch(): there the files come embedded as base64 in sfx/sfx_data.js (window.SFX_B64) */
+  const b64 = n => { const t = atob(window.SFX_B64[n]), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return Promise.resolve(u.buffer) };
+  for (const n of SFX_LIST) (window.SFX_B64 && window.SFX_B64[n] ? b64(n) : fetch('sfx/' + n + '.mp3' + q).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => AC.decodeAudioData(b)).then(d => { SMP.buf[n] = d; SMP.on[n] = smpOnset(d); SMP.n++ }).catch(() => { }) }
 function smpPick(base) { const v = [1, 2, 3].map(i => base + '_' + i).filter(k => SMP.buf[k]); if (!v.length) return SMP.buf[base] ? base : null; let k, g = 0; do k = v[Math.random() * v.length | 0]; while (v.length > 1 && k === SMP.last[base] && ++g < 8); SMP.last[base] = k; return k }
 /* play a recorded sound; returns false when it is not available so the caller can fall back to the synthesised one */
 function smp(base, o = {}) { if (!AC || !AUD.ok) return false; const k = smpPick(base); if (!k) return false; const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = SMP.buf[k]; s.playbackRate.value = o.rate || 1; g.gain.value = o.vol == null ? 1 : o.vol; s.connect(g);

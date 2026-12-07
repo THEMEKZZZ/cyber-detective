@@ -37,7 +37,7 @@
 ## Next steps
 1. Get the details above from the owner and fix.
 2. Run `tools/tests/story.js` end to end; fix any FAIL.
-3. Rebuild `cyber-detective-v9.zip` from `play/` (rename if the version changes and update the website link + translations), push `main:gh-pages`, verify the public URL.
+3. Rebuild the zip with `python3 tools/build_zip.py <ver>` (rename if the version changes and update the website link + translations), push `main:gh-pages`, verify the public URL.
 
 ## V25 (test build) — owner's ElevenLabs SFX
 - 59 owner-generated ElevenLabs SFX (paid plan) in `test/sfx/`, trimmed/normalised; credited in `test/CREDITS.md`.
@@ -59,3 +59,8 @@
 - All one-shot samples now skip their silent lead-in (auto onset detection at load), so steps on stairs, lever, chew, message tone, sparks start on the action.
 - Break-in (INTRUDER_ENTERED): after the power cut the player is held on the CCTV wall (`S.forceCam`, Q/Tab/right-click blocked) and the camera follows the intruder from the meter box (cam 5) to the front door (cam 6). Lock picking (sound + "เสียงไขกุญแจ...") starts only when he is at the door; 3 s later control returns with the inner-voice "hide" line; door opens 15 s after picking starts.
 - Tested: story.js 84/84 (new checks 30c2/30c2b/30c2c), noise_hide pass, siren/onset unit check. Screenshots st_30c_cctv_walk/door checked.
+
+## V27 released (2026-12-07, owner approved)
+- `play/` = test V27 (release head, no noindex/test label). Full story.js on play/: 84/84.
+- `cyber-detective-v27.zip` built by `tools/build_zip.py` (sfx embedded as base64 → works from file://; checked: 59/59 sounds load offline). Old v9 zip removed.
+- Website: version V27 everywhere (TH/EN), size 15 MB / ~32 MB, credits row for the creator's ElevenLabs SFX, torch key note, "ช่วยเฉลย" in manual, new screenshots (shots/, cctv/), new trailer (1:17, chapters 2.3/11.1/17.3/30.1/47.2/58.4) and hero loop recorded from V27 (`tools/rec`). sitemap lastmod 2026-12-07.

@@ -128,6 +128,15 @@ for at in tl['stings']:
     add(x, at, 0.12)
     add(np.sin(2 * np.pi * 40 * tt) * np.exp(-tt * 3), at, 0.5)
 
+# recorded sound effects from the game (owner's ElevenLabs files, play/sfx)
+import subprocess as _sp, os as _os
+for at, name, g in tl.get('sfx', []):
+    f = _os.path.join(_os.environ.get('SFX_DIR', '/home/claude/cyber-detective/play/sfx'), name + '.mp3')
+    raw = _sp.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '2', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.float32).reshape(-1, 2).T.astype(float)
+    i0 = int(at * SR); n = min(x.shape[1], N - i0)
+    if n > 0: x = x[:, :n] * env_ad(n, .01, min(.3, n / SR / 3)); mix[:, i0:i0 + n] += g * x
+
 # room reverb on everything, then fades and limiting
 ir_n = int(2.6 * SR)
 ir = rng.standard_normal(ir_n) * np.exp(-np.arange(ir_n) / SR * 2.4)

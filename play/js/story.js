@@ -41,14 +41,15 @@ const DEF = {
     obj: () => !S.uploads ? null : !(S.upSeen.up1 && S.upSeen.up2) ? ['ตรวจโฟลเดอร์ "Camera Uploads"', 'มีโฟลเดอร์ใหม่ในแอป "ไฟล์" ที่คุณไม่ได้สร้าง', 'เปิดแล้ว ' + ((S.upSeen.up1 ? 1 : 0) + (S.upSeen.up2 ? 1 : 0)) + '/2'] : ['ตรวจกล้องวงจรปิดภายนอกบ้าน', 'จอข้าง ๆ · กล้องหน้าบ้าน ทางเข้า ทางรถ ข้างบ้าน และหลังบ้าน', 'ตรวจแล้ว ' + OUT_CAMS.filter(i => S.extSeen[i]).length + '/' + OUT_CAMS.length],
     done: () => S.uploads && S.upSeen.up1 && S.upSeen.up2 && OUT_CAMS.every(i => S.extSeen[i]), next: 'INTRUDER_APPROACHING' },
   INTRUDER_APPROACHING: { ch: 4, cp: 1, enter: approach, obj: () => S.apPh === 'gone' || S.apPh === 'cut' ? ['ทำงานต่อ', 'เขาหายไปจากกล้องแล้ว... เคลียร์งานที่ค้างอยู่ก่อน', 'งานที่ทำเพิ่ม ' + Math.min(2, workUnits() - S.gapBase) + '/2'] : S.motionSeen ? ['มีคนแอบอยู่รอบบ้าน', 'เฝ้าดูเขาผ่านกล้องวงจรปิด · สปอตไลท์อาจไล่เขาได้'] : ['เฝ้าดูกล้องวงจรปิด', 'ระบบกล้องตรวจพบความเคลื่อนไหวข้างนอก'] },
-  POWER_FAILURE: { ch: 4, cp: 1, enter: () => { S.ups = 1; NPC.root.visible = AI.visible = false; if (S.power) cutPower(); if (S.pc) toast('ไฟดับ! คอมพิวเตอร์สลับไปใช้แบตเตอรี่สำรอง (UPS)'); sub('ไฟดับทั้งบ้าน...') },
-    obj: () => ['ไฟดับทั้งบ้าน', 'ซ่อมแผงไฟหลักในห้องเก็บของ ชั้นล่าง · ไฟฉาย [F]'], done: () => S.power, next: 'BACK_TO_WORK' },
+  POWER_FAILURE: { ch: 4, cp: 1, enter: () => { S.ups = 1; DOORS[1].open = false; if (!S.hasTorch) think('dark', 'ไฟดับ... ตอนนี้เลยเหรอ ไฟฉาย... น่าจะอยู่ในลิ้นชักโต๊ะนี่แหละ', 2.6); think('dark2', 'มันรู้ว่าไฟดับ... มันอยู่แถวนี้แน่ ๆ', 10.5); NPC.root.visible = AI.visible = false; if (S.power) cutPower(); if (S.pc) toast('ไฟดับ! คอมพิวเตอร์สลับไปใช้แบตเตอรี่สำรอง (UPS)'); sub('ไฟดับทั้งบ้าน...') },
+    obj: () => !S.hasTorch ? ['หยิบไฟฉาย', 'ไฟดับทั้งบ้าน · ไฟฉายอยู่ในลิ้นชักโต๊ะคอม ขวามือของคุณ · ลุกจากเก้าอี้ [Q] แล้วเปิดลิ้นชัก [E]'] : ['ไฟดับทั้งบ้าน', 'ซ่อมแผงไฟหลักในห้องเก็บของ ชั้นล่าง · ไฟฉาย [F] · ประตูห้องเก็บของปิดอยู่'], done: () => S.power, next: 'BACK_TO_WORK' },
   /* someone photographed you through the storeroom window while you fixed the panel; back upstairs, the work never gets finished */
   BACK_TO_WORK: { ch: 4, cp: 1, enter: windowPhoto, obj: () => S.pc ? ['ทำงานต่อ', 'เคลียร์งานที่ค้างอยู่ในคอมพิวเตอร์'] : ['กลับขึ้นไปทำงาน', 'ไฟกลับมาแล้ว · กลับไปที่คอมพิวเตอร์ชั้นบน'], done: () => { if (S.pc && !S.btw0) S.btw0 = S.t; return S.btw0 && S.t - S.btw0 > 10 }, next: 'INTRUDER_ENTERED' },
   INTRUDER_ENTERED: { ch: 5, cp: 1, enter: r => { S.ups = 1; S.hideUnlocked = 1; S.tension = .8;
-      if (r) { S.mainCut = 1; S.pickHeard = 1; if (S.power) cutPower(); after(6, intruderEnters, 'enter'); return }
-      after(1, () => { S.mainCut = 1; cutPower(); sub('ไฟดับอีกครั้ง... งานยังไม่ทันเสร็จเลย') }, 'cut'); after(4, () => { soundAt(3.7, 1, 10.2, 'pick', 1.6); S.pickHeard = 1; sub('เสียงไขกุญแจ... ที่ประตูหน้าบ้าน!') }, 'pick'); after(7.5, () => subLine('คุณ (ในใจ)', 'ใจเย็นไว้... ทำตามที่เจคบอก อย่าเผชิญหน้า หาที่ซ่อนก่อน', 5), 'self'); after(18, intruderEnters, 'enter') },
-    obj: () => S.pickHeard ? ['ซ่อนตัว!', hideDesc()] : ['ไฟดับอีกครั้ง!', 'มีเสียงอะไรที่ประตูหน้าบ้าน?'], done: () => S.pickHeard && hidingNow(), next: 'HIDE_FIRST_TIME' },
+      if (r) { S.forceCam = 0; S.mainCut = 1; S.pickHeard = 1; if (S.power) cutPower(); after(6, intruderEnters, 'enter'); return }
+      after(1, () => { S.mainCut = 1; cutPower(); sub('ไฟดับอีกครั้ง... งานยังไม่ทันเสร็จเลย') }, 'cut'); /* the player watches him on CCTV walk from the meter box to the front door; only when he is really at the lock does the picking start, then: hide */
+      after(2.4, () => { S.forceCam = 1; think('back', 'ไฟดับแบบนี้อีกแล้ว... มันกลับมา ต้องดูกล้อง', 0, 3); intruderEnters(1) }, 'enter') },
+    obj: () => S.pickHeard ? ['ซ่อนตัว!', hideDesc()] : S.forceCam ? ['ดูกล้องวงจรปิด', 'มีคนเดินมาที่ประตูหน้าบ้าน'] : ['ไฟดับอีกครั้ง!', 'เกิดอะไรขึ้นข้างนอก?'], done: () => S.pickHeard && hidingNow(), next: 'HIDE_FIRST_TIME' },
   HIDE_FIRST_TIME: { ch: 5, enter: () => { S.hides++ }, obj: () => aiInMyRoom() ? ['อย่าขยับ', 'รอจนกว่าเขาจะออกจากห้อง'] : inSafeRoom() ? ['อยู่เงียบ ๆ ในห้องหลังบ้าน', 'ประตูล็อกอยู่ เขาเข้ามาไม่ได้'] : ['อยู่ให้เงียบที่สุด', MIC.sim ? 'กด [Space] ค้างไว้เพื่อกลั้นหายใจเมื่อเขาเข้าใกล้' : 'เสียงของคุณอาจทำให้เขาได้ยิน'], done: () => S.inHouse, next: 'INTRUDER_SEARCHING' },
   INTRUDER_SEARCHING: { ch: 5, obj: () => aiInMyRoom() ? ['อย่าขยับ', 'รอจนกว่าเขาจะออกจากห้อง'] : ['อย่าออกจากที่ซ่อน', 'รอจนกว่าเขาจะลงไปชั้นล่าง'], done: () => AI.planDone && AI.l === 0 && AI.visible, next: 'INTRUDER_DOWNSTAIRS' },
   INTRUDER_DOWNSTAIRS: { ch: 5, enter: () => { soundAt(6.2, 1.4, 3, 'stair', 1.4); sub('เสียงฝีเท้าลงบันได... เขาลงไปชั้นล่างแล้ว'); after(3.5, () => go('RETURN_TO_COMPUTER')) }, obj: () => ['รอจนกว่าเสียงฝีเท้าจะเงียบลง', 'เขากำลังลงไปชั้นล่าง · อย่าเพิ่งออกจากที่ซ่อน'] },
@@ -71,10 +72,10 @@ const BEAT_MSG = {
 };
 function beatMsg(st) { const m = BEAT_MSG[st]; if (m) after(m[0], () => { if (S.st === st || m[1] !== 'marta') msgPush(m[1], m[2], m[3]) }, 'msg') } /* a work instruction from Marta is dropped if the player has already moved past that beat */
 function chapterStart() { storyBegin() } // kept for older callers
-function storyTick(dt) { if (S.flick > 0) S.flick = Math.max(0, S.flick - dt); /* flicker is a timed effect: it used to never count down, so the lights flickered forever */
+function storyTick(dt) { lurkTick(dt); if (S.flick > 0) S.flick = Math.max(0, S.flick - dt); /* flicker is a timed effect: it used to never count down, so the lights flickered forever */
   if (S.mode !== 'play') return; for (const e of S.q.slice()) if (S.t >= e.t) { S.q.splice(S.q.indexOf(e), 1); e.fn() }
   const d = DEF[S.st]; if (d && d.done && !S.ui && d.done()) go(d.next);
-  if (S.st === 'HIDE_SECOND_TIME' && S.policeT > 0) S.policeT -= dt;
+  if (S.st === 'HIDE_SECOND_TIME' && S.policeT > 0) S.policeT -= dt; forceCamTick();
   if (S.st === 'HIDE_SECOND_TIME' && !S.ws && S.hidden && S.hideSpot === 'bed' && AI.visible) wardScript();
   if (S.st === 'INTRUDER_APPROACHING' && S.apPh === 'gone' && (workUnits() - S.gapBase >= 2 || S.t - S.gapT0 > 360)) cutApproach();
   if (S.st === 'INTRUDER_APPROACHING' && S.defense) { const z = motionZone(); if (z && !S.waveAlert) { S.waveAlert = 1; S.motionSeen = 1; tone(1500, .1, 'square', .1); tone(1500, .1, 'square', .1, .2); if (!S.pc) sub('เสียงแจ้งเตือนจากคอมพิวเตอร์ชั้นบน...') } if (!z) S.waveAlert = 0; S.motion = z;
@@ -98,34 +99,56 @@ window.onCamSel = i => { if (OUT_CAMS.includes(i) && stIs('CCTV_INVESTIGATION'))
 window.onReport = k => { S.suspect = k; S.reportSent = 1; toast('บันทึกรายงานแล้ว ระบบจะแนบไปกับการแจ้งเหตุ') };
 window.onPowerRestored = () => { };
 function phoneMsg(who, txt) { tone(1320, .07, 'sine', .06); tone(1760, .09, 'sine', .06, .1); burst(160, 90, .35, .12, 'lowpass', 1, null, .25); // buzz
-  callUI('<div class="cn">ข้อความใหม่ · ' + who + '</div><div class="cm"></div>'); $('#call .cm').textContent = txt; clearTimeout(phoneMsg.t); phoneMsg.t = setTimeout(() => callUI(null), 11000) }
+  const el = $('#msgc'); el.innerHTML = '<div class="cn"></div><div class="cm"></div>'; el.querySelector('.cn').textContent = 'ข้อความใหม่ · ' + who; el.querySelector('.cm').textContent = txt; el.style.display = 'block'; clearTimeout(phoneMsg.t); phoneMsg.t = setTimeout(() => el.style.display = 'none', 11000) }
 /* ---------- SUSPICIOUS_EMAIL / CCTV_INVESTIGATION: evidence that ties back to the real house ---------- */
 function newMails() { if (S.mailOn.sus) return;  snapPhoto('mail', [-5, 2.6, 24], [2.0, 4.6, 9.75], { fov: 34, stamp: 1 }); S.mailOn.sus = 1; tone(880, .08, 'sine', .07); tone(1320, .1, 'sine', .07, .12); toast('อีเมลใหม่ (2)'); D.dirty = 1 }
-function cameraUploads() { snapPhoto('up1', CAMS[0][1], CAMS[0][2], { fov: 80, cctv: 'CAM 1  หน้าบ้าน', figure: [16, 0, 22.2], figYaw: Math.atan2(3.7 - 16, 9 - 22.2) }); if (!PHOTO.up2) snapEating(); S.uploads = 1; toast('มีโฟลเดอร์ใหม่ใน "ไฟล์": Camera Uploads'); D.dirty = 1; after(25, () => msgPush('unknown', 'ไฟห้องครัวสวยดีนะ'), 'msg') }
+function cameraUploads() { snapPhoto('up1', CAMS[0][1], CAMS[0][2], { fov: 80, cctv: 'CAM 1  หน้าบ้าน', figure: [16, 0, 22.2], figYaw: Math.atan2(3.7 - 16, 9 - 22.2) }); if (!PHOTO.up2) snapEating(); S.uploads = 1; toast('มีโฟลเดอร์ใหม่ใน "ไฟล์": Camera Uploads'); think('upl', 'Camera Uploads...? เราไม่ได้สร้างโฟลเดอร์นี้นะ', 2.5); D.dirty = 1; after(25, () => { msgPush('unknown', 'ไฟห้องครัวสวยดีนะ'); think('kit', 'ห้องครัว...? ตอนเรากินพิซซ่า มันเห็นด้วยเหรอวะ', 2.5) }, 'msg') }
 function snapEating() { S.eatTime = S.eatTime || fmt(); snapPhoto('up2', [HW + 1.7, 1.45, 4.3], [9.25, .95, 4.9], { fov: 50, stamp: 1, time: S.eatTime }) }
 /* ---------- INTRUDER_APPROACHING: he is first seen on the exterior cameras ---------- */
 /* he lurks in cover at three spots, each seen by a different exterior camera, then disappears; the power is cut only
    after the player has done two more pieces of work (or 6 minutes pass) */
-const LURK = [['lurk_a', 12], ['lurk_b', 10], ['lurk_c', 10]]; // short appearances: he never stands still on camera for long
+/* he walks a fixed route around the outside, one camera at a time, and only moves on once the player has watched him there
+   (or after a long fallback); he never pops out of view. Spotlight at an early stop: he slips out of the light and moves on.
+   At the last stop (back yard) he stays until the spotlight drives him off (or a long fallback). */
+const LURK = [['lurk_a', 0, 'look', [3.0, 8.3]], ['porch', 5, 'listen', [3.7, 9.6]], ['lurk_b', 7, 'car', [3.0, 18.05]], ['lurk_s', 4, 'meter', [12.5, 5.8]], ['lurk_c', 8, 'look', [3.0, 6.0]]]; // [node, camera that sees it, what he does there, what he faces]
+/* each stop has a reason: across the road he looks up for the lit window (where are you?), at the front door he listens, he peers
+   into your car, studies the side wall by the meter (how to get in / cut the power), then watches the upstairs from the back yard */
+const LURK_WATCH = 2.0, LURK_FALLBACK = 20, LURK_FINAL_FALLBACK = 50;
 function workUnits() { return stepsDone() + Object.keys(S.mv).length + (S.quar ? 1 : 0) }
-function lurkAt(node) { const n = NAV.n[node]; aiSet('OBSERVING'); AI.lurk = 1; AI.sneak = 0; AI.yaw = Math.atan2(4 - n.x, 5 - n.z) }
-function approach() { S.defense = 1; S.motionSeen = 0; S.apPh = 'lurk'; S.lurkI = 0; AI.searchMode = 0; aiPlace('lurk_a'); lurkAt('lurk_a'); after(LURK[0][1], nextLurk, 'walk') }
-function nextLurk() { if (!stIs('INTRUDER_APPROACHING') || S.apPh !== 'lurk') return; S.lurkI++; if (S.lurkI >= LURK.length) return leaveLurk(); const [node, t] = LURK[S.lurkI]; AI.lurk = 0; AI.sneak = 1; aiSet('APPROACHING'); aiGo(node, 1.15, () => { lurkAt(node); after(t, nextLurk, 'walk') }) }
-function leaveLurk() { S.apPh = 'leaving'; AI.lurk = 0; aiSet('APPROACHING'); aiGo('street', 1.2, () => { NPC.root.visible = AI.visible = false; aiSet('OUTSIDE'); S.apPh = 'gone'; S.gapBase = workUnits(); S.gapT0 = S.t; after(10, () => msgPush('richard', 'ทุกอย่างโอเคไหมครับ? แอปกล้องเด้งแจ้งเตือนเข้ามือถือผมหลายรอบเลย', [['มีคนเดินวนรอบบ้าน', 'มีคนแปลกหน้าเดินวนอยู่รอบบ้านครับ ตอนนี้หายไปแล้ว', [8, 'อาจเป็นคนแถวนี้... ล็อกประตูไว้นะครับ ผมกำลังจะขึ้นเครื่อง ติดต่อยากหน่อย']], ['ไม่มีอะไรครับ', 'ไม่มีอะไรครับ น่าจะเป็นแมว', [8, 'โอเคครับ ผมกำลังจะขึ้นเครื่องแล้ว']]]), 'msg') }) }
+function lurkAt(node) { const st = LURK.find(l => l[0] === node), n = NAV.n[node], f = st ? st[3] : [4, 5]; aiSet('OBSERVING'); AI.act = st ? st[2] : 'look'; AI.lurk = AI.act === 'look' ? 1 : 0; AI.sneak = 0; AI.yawT = Math.atan2(f[0] - n.x, f[1] - n.z); S.lurkW = 0; S.lurkT = 0;
+  if (AI.act === 'meter') after(.8, () => soundAt(HW + .1, 1.2, 5.8, 'knock', .12), 'walk') }
+function approach() { S.defense = 1; S.motionSeen = 0; S.apPh = 'lurk'; S.lurkI = 0; AI.searchMode = 0; aiPlace('street_w'); AI.visible = NPC.root.visible = true; AI.sneak = 1; AI.act = null; aiSet('APPROACHING'); S.lurkMove = 1; aiGo('lurk_a', 1.15, () => { S.lurkMove = 0; lurkAt('lurk_a') }) }
+function nextLurk() { if (!stIs('INTRUDER_APPROACHING') || S.apPh !== 'lurk' || S.lurkMove) return; S.lurkI++; if (S.lurkI >= LURK.length) return leaveLurk(); const [node] = LURK[S.lurkI]; AI.lurk = 0; AI.act = null; AI.yawT = null; AI.sneak = 1; aiSet('APPROACHING'); S.lurkMove = 1;
+  aiGo(node, 1.15, () => { S.lurkMove = 0; lurkAt(node) }) }
+/* inner voice: short, once-only thoughts at the moments the player should feel it too (who sent that? where is he? hide!) */
+function think(key, line, delay = 0, sec = 3.4) { S.th = S.th || {}; if (S.th[key]) return; S.th[key] = 1; after(delay, () => { if (!S.ended) subLine('คุณ (ในใจ)', line, sec) }, 'think') }
+function lurkTick(dt) { if (!stIs('INTRUDER_APPROACHING') || S.apPh !== 'lurk' || S.lurkMove || !AI.act) return; const [, cam] = LURK[S.lurkI], last = S.lurkI === LURK.length - 1;
+  S.lurkT += dt; if (S.pc && S.pcView !== 1 && S.sel === cam && pcOn()) { S.lurkW += dt; S.motionSeen = 1 }
+  if (S.lurkW > .6) { const k = LURK[S.lurkI][2] + S.lurkI; ({ look0: () => think('lk0', 'มีคนยืนอยู่ฝั่งตรงข้าม... มันมองขึ้นมาที่ห้องนี้เหรอวะ'), listen1: () => think('lk1', 'มันมาหน้าประตูแล้ว... ยืนฟังอะไรอยู่วะ ประตูล็อกหรือยัง?'), car2: () => think('lk2', 'มันส่องเข้าไปในรถเรา... มันรู้ว่าเรามาคนเดียว'), meter3: () => think('lk3', 'มันจับอะไรข้างบ้าน... ตรงนั้นมีกล่องมิเตอร์ไฟนี่'), look4: () => think('lk4', 'หลังบ้าน... มันวนรอบบ้านหาทางเข้า ต้องไล่มันไป สปอตไลท์!') })[k]?.() }
+  if (!last && (S.lurkW >= LURK_WATCH || S.lurkT >= LURK_FALLBACK)) nextLurk(); else if (last && S.lurkT >= LURK_FINAL_FALLBACK) leaveLurk() }
+function leaveLurk() { S.apPh = 'leaving'; AI.lurk = 0; AI.act = null; AI.yawT = null; aiSet('APPROACHING'); aiGo('street', 1.2, () => { NPC.root.visible = AI.visible = false; aiSet('OUTSIDE'); S.apPh = 'gone'; S.gapBase = workUnits(); S.gapT0 = S.t; after(10, () => msgPush('richard', 'ทุกอย่างโอเคไหมครับ? แอปกล้องเด้งแจ้งเตือนเข้ามือถือผมหลายรอบเลย', [['มีคนเดินวนรอบบ้าน', 'มีคนแปลกหน้าเดินวนอยู่รอบบ้านครับ ตอนนี้หายไปแล้ว', [8, 'อาจเป็นคนแถวนี้... ล็อกประตูไว้นะครับ ผมกำลังจะขึ้นเครื่อง ติดต่อยากหน่อย']], ['ไม่มีอะไรครับ', 'ไม่มีอะไรครับ น่าจะเป็นแมว', [8, 'โอเคครับ ผมกำลังจะขึ้นเครื่องแล้ว']]]), 'msg') }) }
 function cutApproach() { S.apPh = 'cut'; AI.lurk = 0; aiPlace('corner_ne'); aiSet('APPROACHING'); aiGo('meter', 1.1, () => { aiSet('POWER_INTERFERENCE', { wait: 0 }); AI.ivT = 6; S.flick = 2; sub('ไฟกะพริบ...') }) }
-function deter(kind) { if (kind !== 'spot') return; if (!S.defense) { toast('ยังไม่มีอะไรต้องไล่'); return } const k = OUTDOOR_CAM[S.sel]; if (!k) { toast('กล้องตัวนี้ไม่มีสปอตไลท์'); return } EXT.spots[k].t = 20; tone(1800, .05, 'square', .08);
+function deter(kind) { if (kind !== 'spot') return; if (!S.defense) { toast('ยังไม่มีอะไรต้องไล่'); return } const k = OUTDOOR_CAM[S.sel]; if (!k) { toast('กล้องตัวนี้ไม่มีสปอตไลท์'); return } EXT.spots[k].t = 20; if (!smp('spotlight_on', { vol: .7 })) tone(1800, .05, 'square', .08);
   S.spotLog = S.spotLog || []; const zone = motionZone(), hitIt = zone && OUTDOOR_CAM[zone.cam] === k && S.apPh === 'lurk' && ['OBSERVING', 'APPROACHING'].includes(AI.st);
   S.spotLog.push({ t: fmt(), cam: S.sel + 1, hit: !!hitIt }); if (!hitIt) { toast(zone ? 'สปอตไลท์ส่องผิดจุด เขาไม่ได้อยู่ในมุมนี้' : 'ไม่มีใครอยู่ในมุมนี้'); return }
+  if (S.lurkI < LURK.length - 1) { toast('เขาก้มหลบแสง แล้วย่องไปอีกด้านของบ้าน... ตามดูกล้องต่อ'); burst(700, 300, .15, .1, 'bandpass', 2); S.lurkMove = 0; nextLurk(); return }
   startle() }
 /* spotlight caught him: flinch (arms up, half a step back), then sprint out of the camera's view and away from the house */
-function startle() { S.waveOk = 1; S.q = S.q.filter(e => e.tag !== 'walk'); AI.lurk = 0; AI.sneak = 0; aiSet('STARTLED'); AI.path = []; AI.yaw += Math.PI * .15; burst(900, 400, .2, .18, 'bandpass', 3); toast('โดนแสงเข้าเต็มหน้า! เขาสะดุ้งแล้ววิ่งหนี'); sting();
+function startle() { S.waveOk = 1; S.q = S.q.filter(e => e.tag !== 'walk'); AI.lurk = 0; AI.act = null; AI.yawT = null; AI.sneak = 0; aiSet('STARTLED'); AI.path = []; AI.yaw += Math.PI * .15; burst(900, 400, .2, .18, 'bandpass', 3); toast('โดนแสงเข้าเต็มหน้า! เขาสะดุ้งแล้ววิ่งหนี'); sting();
   after(.8, () => { S.apPh = 'leaving'; aiSet('RETREAT'); aiGo('street', 3.4, () => { NPC.root.visible = AI.visible = false; aiSet('OUTSIDE'); S.apPh = 'gone'; S.gapBase = workUnits(); S.gapT0 = S.t }) }, 'flee') }
 function motionZone() { if (!AI.visible || !['OBSERVING', 'APPROACHING', 'POWER_INTERFERENCE', 'RETREAT', 'STARTLED'].includes(AI.st)) return null; const x = AI.x, z = AI.z;
   if (z < 0) return { cam: 8 }; if (x > HW - .2 && z < 9.75) return { cam: 4 }; if (z > 9.75 && z < 11.8 && x > 1.8 && x < 5.6) return { cam: 5 }; if (x > 8.5 && x < 15.6 && z > 9.75 && z < 17) return { cam: 7 }; if (z > 9.75 && x > -3 && x < 22) return { cam: 0 }; return null }
 function cutPower() { setPower(false); S.panelBroken = true; SND.powerDown(); S.silence = 1; after(2.5, () => S.silence = 0) }
 /* ---------- the house search ---------- */
-function intruderEnters() { aiPlace('porch'); aiSet('ENTERING_HOUSE'); AI.speed = 1.1; AI.searchMode = 1; AI.plan = UPPER_PLAN.slice(); AI.loop = GROUND_LOOP; AI.planDone = 0; AI.wait = 3;
-  after(3.2, () => { const d = DOORS[0]; d.open = true; soundAt(d.x, 1, d.z, 'creak', 1.6); aiSet('SEARCHING'); AI.searched = {}; S.inHouse = 1; sub('ประตูหน้าบ้านเปิดออก...') }, 'door') }
+/* watch = 1: forced CCTV walk-up, he picks the lock for ~14 s (time to hide), then the door opens. watch = 0 (checkpoint restore): short version */
+function intruderEnters(watch) { aiPlace('meter'); AI.visible = NPC.root.visible = true; AI.sneak = 1; aiSet('APPROACHING'); S.entryWalk = 1; if (!watch) sub('...เสียงฝีเท้าเหยียบกรวดข้างบ้าน');
+  aiGo('porch', .9, () => { S.entryWalk = 0; AI.sneak = 0; aiSet('ENTERING_HOUSE'); AI.speed = 1.1; AI.searchMode = 1; AI.plan = UPPER_PLAN.slice(); AI.loop = GROUND_LOOP; AI.planDone = 0; AI.yaw = Math.atan2(DOORS[0].x - AI.x, DOORS[0].z - AI.z);
+    const open = () => { const d = DOORS[0]; d.open = true; soundAt(d.x, 1, d.z, 'creak', 1.6); aiSet('SEARCHING'); AI.wait = .4; AI.searched = {}; S.inHouse = 1; sub('ประตูหน้าบ้านเปิดออก...'); smp('front_door_open', { at: [DOORS[0].x, 1.1, DOORS[0].z], vol: .9 }) };
+    if (!watch) { AI.wait = 3; soundAt(DOORS[0].x, 1, DOORS[0].z, 'knock', .5); after(3.2, open, 'door'); return }
+    AI.wait = 99; S.pickHeard = 1; sub('เสียงไขกุญแจ... ที่ประตูหน้าบ้าน!'); for (let i = 0; i < 6; i++) after(i * 2.3, () => soundAt(DOORS[0].x, 1, DOORS[0].z, 'pick', 1.6), 'door');
+    after(3, () => { S.forceCam = 0; subLine('คุณ (ในใจ)', 'มันกำลังงัดกุญแจ... ใจเย็นไว้ อย่าเผชิญหน้า หาที่ซ่อนก่อน', 4.5) }, 'self'); after(15, open, 'door') }) }
+/* forced CCTV: keep the player at the desk on the camera wall, following him from camera to camera */
+function forceCamTick() { if (!S.forceCam || S.mode !== 'play') return; if (!S.pc) enterPC(); S.pcView = 2; const z = motionZone(); if (z && z.cam !== S.sel && camList().includes(z.cam)) camSel(z.cam) }
 function restoreDownstairs() { if (S.power) setPower(false); S.panelBroken = true; S.mainCut = 1; S.pickHeard = 1; S.ups = 1; S.hideUnlocked = 1; S.inHouse = 1; DOORS[0].open = true; DOORS[0].a = 1; aiPlace('kitchen'); aiSet('SEARCHING'); AI.searched = {}; AI.searchMode = 1; AI.plan = GROUND_LOOP.slice(); AI.loop = GROUND_LOOP; AI.planDone = 1; AI.speed = 1.1;
   [P.x, P.z] = hideAt(1.1); PY = FY[1]; P.yaw = HIDE.ry + Math.PI }
 function rush() { S.policeT = 70; S.sosOn = 1; S.bedHide = 1; AI.forceWard = 1; after(4, () => subLine('คุณ (ในใจ)', 'เขาต้องกลับไปเช็กตู้นั้นแน่... ต้องซ่อนที่อื่น ใต้เตียง!', 4.5), 'self2'); sub('เสียงยืนยันดังลั่นบ้าน... ชั้นล่างเงียบไปทันที'); S.tension = 1;
@@ -142,7 +165,7 @@ function wardScript() { S.ws = 1; S.policeT = Math.max(S.policeT, 40); AI.forceW
     after(11.8, () => { aiSet('TAUNT'); subLine(STRANGER, 'อะไรวะ... ไม่มีใคร?', 2.6) }, 'ws');
     after(14.6, () => subLine(STRANGER, 'ชิ... หูฝาดไปเองรึไง บ้านเก่าบ้าบอ', 2.8), 'ws');
     after(17.4, () => { aiSet('STALK'); AI.wait = 0; aiGo('hall_m', 1.4, () => { aiSet('TAUNT'); AI.wait = 99; S.ws = 2; S.policeT = Math.min(S.policeT, 2.5) }) }, 'ws') }) }
-function sosSend() { if (S.sosSent) return; S.sosSent = fmt(); D.sosHold = 1; D.dirty = 1; [0, .35, .7, 1.05].forEach(w => tone(1760, .22, 'square', .14, w)); tone(2200, .6, 'square', .12, 1.4); toast('ส่งสัญญาณแล้ว — ตำรวจกำลังเดินทาง (ประมาณ 1 นาที)') }
+function sosSend() { if (S.sosSent) return; S.sosSent = fmt(); D.sosHold = 1; think('sos', 'ส่งแล้ว... ขอให้มาทันเถอะ', 1.5); D.dirty = 1; [0, .35, .7, 1.05].forEach(w => tone(1760, .22, 'square', .14, w)); tone(2200, .6, 'square', .12, 1.4); toast('ส่งสัญญาณแล้ว — ตำรวจกำลังเดินทาง (ประมาณ 1 นาที)') }
 /* ---------- POLICE_ARRIVAL: sirens, red/blue through the windows, scripted (non-graphic) arrest ---------- */
 function policeCar(x, z) { const g = sedan(0x101317), wh = MC(0xe8e8e8, .5); for (const sz of [-1, 1]) P3(g, Bx(2.0, .34, .02), wh, -.25, .62, sz * .975); P3(g, Bx(.3, .1, 1.1), MC(0x222222, .5), -.3, 1.53, 0); const r = P3(g, Bx(.26, .1, .5), new T.MeshBasicMaterial({ color: 0xff2020 }), -.3, 1.6, -.28), b = P3(g, Bx(.26, .1, .5), new T.MeshBasicMaterial({ color: 0x2040ff }), -.3, 1.6, .28);
   g.position.set(x, 0, z); g.rotation.y = Math.PI; g.traverse(o => o.userData.dyn = 1); scene.add(g); return { g, r, b } }
@@ -177,7 +200,7 @@ const SECURITY = { name: 'SafeHome · ระบบรักษาความป
 const EVENTS = [
   { id: 'friend', w: 3, when: () => stAtLeast('START_CYBER_WORK') && !stAtLeast('INTRUDER_APPROACHING') && S.pc && S.t - (S.workT0 || 0) > 90, fire: () => msgPush('jake', 'งานเสร็จยัง? พรุ่งนี้ตื่นไหวไหม ไปกินมื้อเช้าที่ร้านเดิมกัน', [['ไหวอยู่', 'ไหวอยู่ เจอกันแปดโมง', [6, 'โอเค อย่าเบี้ยวล่ะ']], ['คงไม่ไหว', 'คงไม่ไหวว่ะ งานเยอะ', [6, 'งั้นไว้คราวหน้า']]]) },
   { id: 'flicker', w: 2, when: () => stAtLeast('PIZZA_BREAK') && !stAtLeast('POWER_FAILURE') && S.power, fire: () => { S.flick = .7 } }, // a small oddity: the lights dip for a moment
-  { id: 'stranger', w: 3, when: () => stAtLeast('RETURN_TO_WORK') && !stAtLeast('POWER_FAILURE') && S.pc, fire: () => msgPush('unknown', 'ทำงานดึกจังนะ ไฟห้องชั้นบนเปิดทั้งคืนเลย') },
+  { id: 'stranger', w: 3, when: () => stAtLeast('RETURN_TO_WORK') && !stAtLeast('POWER_FAILURE') && S.pc, fire: () => { msgPush('unknown', 'ทำงานดึกจังนะ ไฟห้องชั้นบนเปิดทั้งคืนเลย'); think('str', 'รู้ได้ไงว่าไฟชั้นบนเปิด... มันกำลังมองบ้านหลังนี้อยู่?', 2.5) } },
   { id: 'fence', w: 3, when: () => stAtLeast('SUSPICIOUS_EMAIL') && !stAtLeast('INTRUDER_APPROACHING') && S.pc && GHOST, fire: () => { notify(SECURITY, 'ตรวจพบความเคลื่อนไหวบริเวณรั้วหลังบ้าน (CAM 9)'); GHOST.root.position.set(8.6, 0, -7.6); GHOST.root.rotation.y = Math.atan2(5 - 8.6, 4 + 7.6); GHOST.root.visible = true; after(14, () => { if (S.ghostOn !== 1) GHOST.root.visible = false }, 'ev') } },
   { id: 'knock', w: 2, when: () => stAtLeast('RETURN_TO_WORK') && !stAtLeast('INTRUDER_APPROACHING'), fire: () => { soundAt(7, 1.2, -.2, 'knock', .9); if (!S.pc) sub('...เสียงเคาะเบา ๆ ที่ประตูหลังบ้าน') } },
   { id: 'anon', w: 2, when: () => stAtLeast('CCTV_INVESTIGATION') && !stAtLeast('POWER_FAILURE') && S.pc, fire: () => { S.mailOn.anon = 1; toast('อีเมลใหม่ (1)'); D.dirty = 1; tone(880, .08, 'sine', .06) } },
@@ -192,7 +215,7 @@ window.onInvDone = id => { if (id === 'C2') after(5, () => msgPush('marta', 'ม
 /* ---------- report beat, window photo, epilogue ---------- */
 function reportBegin() { S.rpRich = 0; const jake = () => after(4.4, () => { S.rpRich = 1; PH.replies.jake = [['เล่าให้เจคฟัง', 'เจค มีคนส่งรูปบ้านที่ฉันเฝ้าอยู่มา ถ่ายจากถนนเมื่อกี้เลย ริชาร์ดบอกว่าคงเป็นคนแถวนั้นแกล้ง แล้วก็ขึ้นเครื่องไปแล้ว ฉันควรทำไงดีวะ', [5, 'เฮ้ย อย่าชะล่าใจนะเพื่อน ฟังข้า: ล็อกประตูทุกบาน อย่าออกไปเผชิญหน้าเด็ดขาด ถ้ามีใครพยายามเข้าบ้านจริง ๆ ไปหาที่ซ่อนก่อน ตู้เสื้อผ้าหรือใต้เตียงก็ได้ ปิดเสียงมือถือ แล้วกดปุ่ม SOS ของบริษัทแกเรียกตำรวจ อย่าให้เขารู้ว่าแกอยู่ตรงไหน']]] }, 'rp');
   PH.replies.richard = [['ส่งรูปให้ริชาร์ด', 'คุณริชาร์ดครับ มีคนส่งรูปบ้านคุณมาทางอีเมล ถ่ายจากถนนตอนกลางคืนนี้เอง ผมควรทำยังไงดีครับ', [4, 'น่าจะเป็นคนแถวนั้นแหละ เด็กแถวนี้ชอบแกล้งกัน ไม่ต้องห่วง ล็อกประตูไว้ก็พอ... ขอโทษนะ ผมต้องขึ้นเครื่องแล้ว ระหว่างบินผมใช้โทรศัพท์ไม่ได้ เจอกันตอนเช้า'], jake, () => PHOTO.mail ? PHOTO.mail.toDataURL('image/jpeg', .8) : undefined]] }
-function windowPhoto() { S.btw0 = 0; avatarTick(0); const ap = AV.root ? AV.root.position : P; snapPhoto('win', [-1.7, 1.5, 2.3], [ap.x, 1.15, ap.z], { fov: 34, stamp: 1 }); after(3, () => msgImg('unknown', 'ไฟกลับมาแล้วนะ ช่างซ่อมตัวเก่ง 🙂', PHOTO.win ? PHOTO.win.toDataURL('image/jpeg', .8) : undefined), 'wphoto') }
+function windowPhoto() { S.btw0 = 0; avatarTick(0); const ap = AV.root ? AV.root.position : P; snapPhoto('win', [-1.7, 1.5, 2.3], [ap.x, 1.15, ap.z], { fov: 34, stamp: 1 }); after(3, () => msgImg('unknown', 'ไฟกลับมาแล้วนะ ช่างซ่อมตัวเก่ง 🙂', PHOTO.win ? PHOTO.win.toDataURL('image/jpeg', .8) : undefined), 'wphoto'); think('wph1', 'เฮ้ย... อะไรวะเนี่ย นี่มันรูปเราตอนซ่อมแผงไฟเมื่อกี้!', 5.5); think('wph2', 'มันยืนอยู่นอกหน้าต่างห้องเก็บของ... ต้องทักหาใครสักคน ริชาร์ด? เจค?', 9.5, 4) }
 function epilogue(good, done) { const el = document.getElementById('epi') || Object.assign(document.createElement('div'), { id: 'epi' }); document.body.appendChild(el); S.ui = 'epi'; S.hidden = false; S.flash = 0;
   /* the house after: power back on low, front door and wardrobe left open, police lights still washing the front */
   S.power = true; S.mainCut = 0; for (const k of ['living', 'hall', 'bedA', 'comp']) if (ROOMS[k]) ROOMS[k].on = 1; for (const d of DOORS) if (d.l === 0 && d.ax === 'x' && Math.abs(d.z - HD) < .1) { d.open = true; d.lock = 0 } HIDE.open = 1;
@@ -222,7 +245,7 @@ function epilogue(good, done) { const el = document.getElementById('epi') || Obj
     P.x = p[0]; P.z = p[2]; PY = p[1] > FY[1] ? FY[1] : 0; /* light budget + floor culling follow the shot */ cam.position.set(p[0], p[1] + h, p[2]); cam.lookAt(lk[0], lk[1], lk[2]); if (cam.fov !== 55) { cam.fov = 55; cam.updateProjectionMatrix() } };
   const iv = setInterval(() => { t += .05; shotT += .05; if (t > 10.5) show() }, 50);
   function outro() { fading = 1; tx.style.opacity = 0; bl.style.transition = 'opacity 4s'; bl.style.opacity = 1; mus.fade(6);
-    setTimeout(() => { tt.innerHTML = '<div style="font-size:34px;letter-spacing:6px;color:#ddd">CYBER DETECTIVE</div><div style="margin-top:14px;color:#9a9a9a;font-size:17px">รอดมาได้... แต่ไม่เคยลืม</div>'; tt.style.opacity = 1 }, 4200);
+    setTimeout(() => { tt.innerHTML = '<div class="tc"><div class="tt">CYBER DETECTIVE</div><div class="tn">CASE FILE 1407</div><div class="cr"><span>Create &amp; Developed by</span><b>Khanchana Phudpueak</b><span>game creator</span></div></div>'; tt.style.opacity = 1 }, 4200);
     setTimeout(() => { tt.style.opacity = 0 }, 10500); setTimeout(fin, 12500) }
   function fin() { if (S.ui !== 'epi') return; clearInterval(iv); removeEventListener('keydown', key, true); mus.stop(); el.style.display = 'none'; S.ui = null; EPI.cam = null; ['#hud', '#obj', '#sub', '#hint', '#ntf', '#phb', '#pchint'].forEach(q => { const e = document.querySelector(q); if (e) e.style.visibility = '' }); done() }
   addEventListener('keydown', key, true); EPI.fin = fin; show() }

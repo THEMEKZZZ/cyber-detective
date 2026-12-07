@@ -44,15 +44,39 @@ function wall(l, x0, z0, x1, z1, holes = []) {
   const BND = (alongZ ? [p(1.8), p(2.6), p(3.2), p(4.4), p(4.5)] : [p(4.2), p(4.3), p(5.3), p(6.3)]).map(v => v - a0), sp = [];
   for (const q of pcs) { let s0 = q[0]; for (const b of BND.filter(b => b > q[0] + .01 && b < q[1] - .01).sort((x, y) => x - y)) { sp.push([s0, b, q[2], q[3]]); s0 = b } sp.push([s0, q[1], q[2], q[3]]) }
   for (const [p0, p1, b, c] of sp) { const L = p1 - p0, m = a0 + (p0 + p1) / 2, yy = y0 + (b + c) / 2, hh = c - b; alongZ ? wallMesh(l, x0, yy, m, t, hh, L, true) : wallMesh(l, m, yy, z0, L, hh, t, false); if (b === 0) alongZ ? col(x0 - t / 2, x0 + t / 2, a0 + p0, a0 + p1, l) : col(a0 + p0, a0 + p1, z0 - t / 2, z0 + t / 2, l) }
+  for (const [p0, p1, b, c] of sp) aoWall(l, alongZ, alongZ ? x0 : z0, a0 + p0, a0 + p1, b, c, t); // contact shadows where walls meet floor / ceiling
 }
 const WINDOWS = [];
+/* ---------- fake ambient occlusion: soft dark gradients along wall/floor and wall/ceiling seams (one merged mesh, unlit, no extra lights) ---------- */
+const AOQ = [];
+function aoQuad(A, B, C, D) { AOQ.push(A, B, C, D) } // A-B = dark edge, D-C = faded edge (D under A)
+function aoWall(l, alongZ, w, s0, s1, b, c, t) {
+  const y0 = FY[l], H = WH, P = (a, y, o) => alongZ ? [w + o, y, a] : [a, y, w + o];
+  for (const sd of [-1, 1]) {
+    const m = (s0 + s1) / 2, r = alongZ ? roomAt(l, w + sd * .3, m) : roomAt(l, m, w + sd * .3); if (r === 'ext') continue;
+    const f = sd * (t / 2 + .004), F = .42, Wb = .3, Cw = .3, Wt = .22;
+    if (b === 0) { aoQuad(P(s0, y0 + .004, sd * t / 2), P(s1, y0 + .004, sd * t / 2), P(s1, y0 + .004, sd * (t / 2 + F)), P(s0, y0 + .004, sd * (t / 2 + F)));
+      aoQuad(P(s0, y0, f), P(s1, y0, f), P(s1, y0 + Wb, f), P(s0, y0 + Wb, f)) }
+    if (c === H) { aoQuad(P(s0, y0 + H - .004, sd * t / 2), P(s1, y0 + H - .004, sd * t / 2), P(s1, y0 + H - .004, sd * (t / 2 + Cw)), P(s0, y0 + H - .004, sd * (t / 2 + Cw)));
+      aoQuad(P(s0, y0 + H, f), P(s1, y0 + H, f), P(s1, y0 + H - Wt, f), P(s0, y0 + H - Wt, f)) }
+  }
+}
+function buildAO() {
+  const cv = document.createElement('canvas'); cv.width = 4; cv.height = 64; const x = cv.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 64);
+  for (let i = 0; i <= 10; i++) { const k = i / 10; gr.addColorStop(k, 'rgba(0,0,0,' + (.55 * Math.pow(1 - k, 2.2)).toFixed(3) + ')') } x.fillStyle = gr; x.fillRect(0, 0, 4, 64);
+  const tx = new T.CanvasTexture(cv), n = AOQ.length / 4, pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), idx = [];
+  for (let q = 0; q < n; q++) { for (let v = 0; v < 4; v++) pos.set(AOQ[q * 4 + v], q * 12 + v * 3); uv.set([0, 1, 1, 1, 1, 0, 0, 0], q * 8); const o = q * 4; idx.push(o, o + 1, o + 2, o, o + 2, o + 3) }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(idx);
+  const mesh = new T.Mesh(g, new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  mesh.renderOrder = 1; mesh.userData.dyn = 1; mesh.raycast = () => { }; scene.add(mesh); window.AOMESH = mesh;
+}
 /* ---------- doors: panelled leaf, brass knob, hinged + animated, lockable ---------- */
 function dr(l, ax, k, c, open = 0, lock = 0, sgn = -1) {
-  const g = new T.Group(), W = .92, H = 2.08, leaf = G(); g.add(leaf);
+  const g = new T.Group(), W = .985, H = 2.135, leaf = G(); g.add(leaf); /* leaf fills the 1.0 x 2.15 wall opening (was .92 x 2.08, which left see-through gaps at the jambs and the head) */
   P3(leaf, Bx(W, H, .045), MAT.doorM, W / 2, H / 2, 0);
-  for (const sz of [-1, 1]) for (const [py, ph] of [[.55, .7], [1.5, .85]]) for (const px of [.24, .68]) P3(leaf, Bx(.3, ph, .012), MAT.wood, px, py, sz * .027);
-  for (const sz of [-1, 1]) { P3(leaf, Lathe([[0, 0], [.03, 0], [.032, .02], [.012, .03], [.012, .06], [0, .06]], 10), MAT.brass, .82, 1.0, sz * .022, sz * Math.PI / 2); }
-  P3(leaf, Bx(.06, .1, .01), MAT.brass, .82, 1.0, .03); P3(leaf, Bx(.06, .1, .01), MAT.brass, .82, 1.0, -.03);
+  for (const sz of [-1, 1]) for (const [py, ph] of [[.56, .72], [1.54, .87]]) for (const px of [.26, .725]) P3(leaf, Bx(.32, ph, .012), MAT.wood, px, py, sz * .027);
+  for (const sz of [-1, 1]) { P3(leaf, Lathe([[0, 0], [.03, 0], [.032, .02], [.012, .03], [.012, .06], [0, .06]], 10), MAT.brass, .885, 1.0, sz * .022, sz * Math.PI / 2); }
+  P3(leaf, Bx(.06, .1, .01), MAT.brass, .885, 1.0, .03); P3(leaf, Bx(.06, .1, .01), MAT.brass, .885, 1.0, -.03);
   const base = ax === 'x' ? 0 : -Math.PI / 2, y = FY[l];
   if (ax === 'x') g.position.set(c - W / 2, y, k); else g.position.set(k, y, c - W / 2); g.userData.dyn = 1; scene.add(g);
   const cb = ax === 'x' ? col(c - W / 2, c + W / 2, k - .06, k + .06, l) : col(k - .06, k + .06, c - W / 2, c + W / 2, l),
@@ -63,8 +87,11 @@ function dr(l, ax, k, c, open = 0, lock = 0, sgn = -1) {
 }
 function hasKeyFor(d) { return (d.keyId === 'office' && S.key) || (d.keyId === 'back' && S.backKey) }
 function lockToggle(d) { if (!d || d.keyId !== 'back' || !S.backKey || d.open) return false; d.lock = d.lock ? 0 : 1; tone(900, .05, 'square', .1); tone(600, .08, 'square', .08, .12); sub(d.lock ? 'ล็อกประตูแล้ว... แกร๊ก' : 'ปลดล็อกแล้ว'); noise(d.x, d.z, d.l, .2); return true }
-function doorAct(d) { const hasKey = hasKeyFor(d); if (d.lock && !hasKey) { sub('ประตูล็อกอยู่'); rattle(); noise(d.x, d.z, d.l, .4); return } if (d.lock && hasKey) { d.lock = 0; sub('ไขกุญแจได้แล้ว... แกร๊ก'); tone(900, .05, 'square', .1); tone(600, .08, 'square', .08, .12); if (window.progress && d.keyId === 'office') progress('unlock_office') } if (d.open && Math.hypot(P.x - d.x, P.z - d.z) < .7) { sub('มีอะไรขวางอยู่'); return } d.open = !d.open; creak(); noise(d.x, d.z, d.l, .55) }
-function doors(dt) { for (const d of DOORS) { d.a += ((d.open ? 1 : 0) - d.a) * Math.min(1, dt * 4); d.g.rotation.y = d.base + (d.ax === 'x' ? d.sgn : 1) * 1.5 * d.a; d.cb.off = d.a > .4; if (d.co) d.co.off = d.a < .7 } }
+function doorAct(d) { const hasKey = hasKeyFor(d); if (d.lock && !hasKey) { sub('ประตูล็อกอยู่'); rattle(); noise(d.x, d.z, d.l, .4); return } if (d.lock && hasKey) { d.lock = 0; sub('ไขกุญแจได้แล้ว... แกร๊ก'); tone(900, .05, 'square', .1); tone(600, .08, 'square', .08, .12); if (window.progress && d.keyId === 'office') progress('unlock_office') } if (d.open && Math.hypot(P.x - d.x, P.z - d.z) < .7) { sub('มีอะไรขวางอยู่'); return } d.open = !d.open; { const at = [d.x, FY[d.l] + 1.1, d.z]; if (!smp(d.open ? 'door_open' : 'door_close', { at, vol: .7, rate: rr(.95, 1.05) })) creak() } noise(d.x, d.z, d.l, .55) }
+function doors(dt) { for (const d of DOORS) { d.a += ((d.open ? 1 : 0) - d.a) * Math.min(1, dt * 4); const th = d.base + (d.ax === 'x' ? d.sgn : 1) * 1.5 * d.a; d.g.rotation.y = th; d.cb.off = d.a > .12;
+    if (d.co) { /* the leaf blocks at every angle, not only when fully open (no slipping through a half-open door); skipped while the player stands in its sweep so nobody gets trapped */
+      const hx = d.g.position.x, hz = d.g.position.z, ex = hx + Math.cos(th) * .985, ez = hz - Math.sin(th) * .985, x0 = Math.min(hx, ex) - .04, x1 = Math.max(hx, ex) + .04, z0 = Math.min(hz, ez) - .04, z1 = Math.max(hz, ez) + .04;
+      d.co.x0 = x0; d.co.x1 = x1; d.co.z0 = z0; d.co.z1 = z1; const pl = PY > 1.6 ? 1 : 0, inP = pl === d.l && P.x > x0 - .25 && P.x < x1 + .25 && P.z > z0 - .25 && P.z < z1 + .25; d.co.off = d.a < .12 || (d.a < .95 && inP) } } }
 /* ---------- rooms: ceiling fixture + light, wall switches ---------- */
 function room(id, x, l, z, on, I = 1.3, c = 0xffc483, kind = 'shade') {
   const y = FY[l] + WH, li = new T.PointLight(c, I, 9, 2); li.position.set(x, y - .55, z); scene.add(li);
@@ -78,7 +105,7 @@ function room(id, x, l, z, on, I = 1.3, c = 0xffc483, kind = 'shade') {
 }
 function sw(id, l, x, z, ry = 0) { const y = FY[l] + 1.3, g = G(); P3(g, RG(.08, .12, .012, .01), MAT.white); const tg = P3(g, Bx(.016, .03, .014), MAT.white, 0, 0, .012); tg.userData.dyn = 1; furn(g, x, y, z, ry, l); ROOMS[id].tg = tg; IT.push({ x, y, z, l, r: 1.7, lab: () => '[E] สวิตช์ไฟ', act: () => { ROOMS[id].on = !ROOMS[id].on; tone(1500, .03, 'square', .1) } }) }
 let ledM; const LMP = []; // table/floor lamps follow mains power
-function lights() { for (const k in ROOMS) { const r = ROOMS[k], on = S.power && r.on; r.l.intensity = on ? r.I * (S.flick > 0 && Math.random() < .5 ? .1 : 1) : 0; r.b.visible = on; if (r.shades) for (const m of r.shades) m.emissiveIntensity = on ? .9 : 0; if (r.tg) r.tg.rotation.x = r.on ? -.35 : .35 } amb.intensity = S.power ? .35 : .18; for (const L of LMP) { L.l.intensity = S.power && L.on ? L.I : 0; L.m.color.setHex(S.power && L.on ? 0xffd9a0 : 0x2a2420) } if (ledM) ledM.color.setHex(S.power ? 0x40ff70 : 0xff2020); if (window.PCL) PCL(S.power || S.ups) }
+function lights() { for (const k in ROOMS) { const r = ROOMS[k], on = S.power && r.on; r.l.intensity = on ? r.I * (S.flick > 0 && Math.random() < .5 ? .1 : 1) : 0; r.b.visible = on; if (r.shades) for (const m of r.shades) m.emissiveIntensity = on ? .9 : 0; if (r.tg) r.tg.rotation.x = r.on ? -.35 : .35 } amb.intensity = (S.power ? .35 : .18) + (S.hidden ? .2 : 0) /* eyes adjusted to the dark inside the hiding spot */; for (const L of LMP) { L.l.intensity = S.power && L.on ? L.I : 0; L.m.color.setHex(S.power && L.on ? 0xffd9a0 : 0x2a2420) } if (ledM) ledM.color.setHex(S.power ? 0x40ff70 : 0xff2020); if (window.PCL) PCL(S.power || S.ups) }
 function setPower(on) { S.power = on; lights(); tone(on ? 200 : 60, .6, 'sawtooth', .3); if (!on && S.pc && !S.ups) exitPC() }
 /* ---------- build ---------- */
 function buildHouse() {
@@ -105,7 +132,7 @@ function buildHouse() {
   wall(1, 0, p(3.2), p(4.3), p(3.2), [[p(1.95), 1.0, 0, 2.15]]); wall(1, p(4.3), 0, p(4.3), p(3.2)); wall(1, p(6.3), 0, p(6.3), p(3.2), [[p(1.45), 1.0, 0, 2.15]]); wall(1, p(6.3), p(3.2), HW, p(3.2));
   wall(1, 0, p(4.4), p(5.3), p(4.4), [[p(2.65), 1.0, 0, 2.15]]); wall(1, p(5.3), p(4.4), HW, p(4.4), [[p(7.45) - p(5.3), 1.0, 0, 2.15]]); wall(1, p(5.3), p(4.4), p(5.3), HD);
   // doors (same order as v2 so story events still reference DOORS[4] = spare bedroom)
-  dr(0, 'x', HD, p(2.85), 0, 0, 1); dr(0, 'x', p(2.6), p(3.05), 1, 0, 1); dr(0, 'x', p(1.8), p(6.45), 0, 0, 1); dr(1, 'x', p(3.2), p(1.95), 1, 0, 1); dr(1, 'z', p(6.3), p(1.45)); dr(1, 'x', p(4.4), p(2.65)); dr(1, 'x', p(4.4), p(7.45), 0, 1);
+  dr(0, 'x', HD, p(2.85), 0, 0, 1); dr(0, 'x', p(2.6), p(3.05), 0, 0, 1); /* storeroom (breaker panel): kept closed, the player opens it */ dr(0, 'x', p(1.8), p(6.45), 0, 0, 1); dr(1, 'x', p(3.2), p(1.95), 1, 0, 1); dr(1, 'z', p(6.3), p(1.45)); dr(1, 'x', p(4.4), p(2.65)); dr(1, 'x', p(4.4), p(7.45), 0, 1);
   // staircase: 15 steps, 19 cm rise, 23 cm going; bottom at z=4.5 (living room), top at z=1.05
   const N = 15, sx = (SX0 + SX1) / 2, sw_ = 1.18, z0 = 4.5, run = z0 - SZ0;
   for (let i = 0; i < N; i++) { const h = (i + 1) * FY[1] / N, zc = z0 - (i + .5) * run / N; bx(sx, h / 2, zc, sw_, h, run / N, MAT.wood); bx(sx, h + .012, zc - .01, sw_ + .03, .025, run / N + .03, MAT.woodM, false) }
@@ -124,6 +151,7 @@ function buildHouse() {
   sw('bedA', 1, p(1.95) + .7, p(3.2) - .1, Math.PI); sw('bedB', 1, p(6.3) + .1, p(1.45) + .75, Math.PI / 2); sw('bedC', 1, p(7.45) - .75, p(4.4) + .1); sw('comp', 1, p(2.65) + .7, p(4.4) + .1); sw('hall', 1, .1, 4.95, Math.PI / 2); sw('hall2', 1, HW - .1, 4.95, -Math.PI / 2);
   const porch = new T.PointLight(0xffc98a, .9, 7, 2); porch.position.set(3.7, 2.4, 10.4); scene.add(porch);
   for (const [x, z] of [[-3, 3], [-4, 10], [17, 2], [17, 11], [6, -4], [-2, 15], [11, 15]]) { const tr = new T.Mesh(Cy(.18, 2.6, 6), MAT.wood); tr.position.set(x, 1.3, z); scene.add(tr); for (let k = 0; k < 3; k++) { const f = new T.Mesh(new T.IcosahedronGeometry(rr(.9, 1.4), 0), M(fill('#1c2a1a', 300), 1)); f.position.set(x + rr(-.5, .5), rr(2.8, 4), z + rr(-.5, .5)); scene.add(f) } col(x - .25, x + .25, z - .25, z + .25, 0) }
+  buildAO();
 }
 
 /* light switches: after every wall exists (and before static merging) push each plate back until it sits flush on the wall

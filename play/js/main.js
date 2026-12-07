@@ -11,13 +11,14 @@ addEventListener('keydown', e => {
   if (S.ui) { if (e.code === 'Escape' && S.ui === 'wire') $('#wx').click(); if (S.ui === 'note' && (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space')) closeNote(); if (S.ui === 'insp' && (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space')) closeInspect(); return }
   if (S.pc) { pcKey(e); return }
   if (S.hidden) { if (e.code === 'KeyE') exitHide(); return } if (S.seated) { if (e.code === 'Space') { e.preventDefault(); eatStand() } return }
-  if (e.code === 'KeyE' && !S.paused && near) near.act();
+  if (e.code === 'KeyE' && !S.paused && near) { AV.reach = .75; near.act() }
   if (e.code === 'KeyR' && !S.paused && near && near.door) lockToggle(near.door);
-  if (e.code === 'KeyF' && !S.paused) { S.flash = !S.flash; tone(1400, .03, 'square', .1); noise(P.x, P.z, plLevel(), .15) }
+  if (e.code === 'KeyF' && !S.paused) { if (!S.hasTorch) { toast(S.power ? 'ยังไม่มีไฟฉาย' : 'ยังไม่มีไฟฉาย · อยู่ในลิ้นชักโต๊ะคอม ห้องทำงานชั้นบน'); return } S.flash = !S.flash; tone(1400, .03, 'square', .1); noise(P.x, P.z, plLevel(), .15) }
   if (e.code === 'Escape' && S.noLock) pause(!S.paused);
 });
 addEventListener('keyup', e => keys[e.code] = 0);
 function pcKey(e) {
+  if (S.forceCam) { if (e.code === 'Tab') e.preventDefault(); return } /* story beat: the player has to watch the camera */
   if (D.inp && S.pcView === 1) { const k = D.inp; if (e.key === 'Enter') { if (k === 'ip') runTrace(); else D.inp = null } else if (e.key === 'Backspace') D[k] = (D[k] || '').slice(0, -1); else if (e.key.length === 1 && (D[k] || '').length < 30) D[k] = (D[k] || '') + e.key; else if (e.key === 'Escape' || e.key === 'Tab') D.inp = null; e.preventDefault(); D.dirty = 1; drawDesk(); if (e.key !== 'Tab') return }
   if (e.code === 'Tab') { e.preventDefault(); S.pcView = S.pcView === 1 ? 2 : 1 }
   else if (e.code === 'Escape') { exitPC() } // Esc always stands up (same result whether or not the browser also drops pointer lock)
@@ -37,6 +38,7 @@ function pcPointer() { const h = screenHit(); D.over = h ? h.which : 0; if (h &&
 addEventListener('mouseup', () => { D.mdown = 0 });
 addEventListener('mousedown', e => {
   if (S.mode !== 'play' || S.ui) return; if (!S.pc) { if (!locked && !S.noLock && !S.paused) lock(); return } if (e.button === 0) D.mdown = 1;
+  if (S.forceCam) return;
   if (e.button === 2) { if (S.pcView) S.pcView = 0; else exitPC(); return }
   const h = pcPointer(); if (!h) { if (S.pcView) S.pcView = 0; return }
   if (S.pcView !== h.which) { S.pcView = h.which; tone(900, .03, 'square', .06); return }
@@ -76,13 +78,31 @@ function move(dt) { if (S.ui) { VX = VZ = 0; return } /* no walking while any ov
   const tx = (-Math.sin(P.yaw) * f + Math.cos(P.yaw) * r) / l * tv, tz = (-Math.cos(P.yaw) * f - Math.sin(P.yaw) * r) / l * tv, k = Math.min(1, dt * 8); VX += (tx - VX) * k; VZ += (tz - VZ) * k;
   const dx = VX * dt, dz = VZ * dt; if (!hit(P.x + dx, P.z)) P.x += dx; else VX = 0; if (!hit(P.x, P.z + dz)) P.z += dz; else VZ = 0; const sp = Math.hypot(VX, VZ); bob += sp * dt * 2.6; stp += sp * dt;
   const st = STAIR, inS = P.x > st.x0 && P.x < st.x1 && P.z > st.z0 && P.z < st.z1;
-  if (stp > (run ? 1.0 : .7)) { stp = 0; const rm = roomAt(plLevel(), P.x, P.z), kind = inS ? 'stair' : rm === 'ext' ? 'out' : (rm === 'store' || rm === 'bath' || rm === 'kitchen') ? 'hard' : 'wood'; stepSound(kind, run); noise(P.x, P.z, plLevel(), run ? .75 : inS ? .4 : .25) }
+  if (stp > (run ? 1.0 : .7)) { stp = 0; const rm = roomAt(plLevel(), P.x, P.z), kind = inS ? 'stair' : rm === 'ext' ? (Math.abs(P.x - 3.7) < .75 && P.z > 10 && P.z < 16.5 || P.z > 15.6 || P.z < 10.4 && P.z > 9.6 ? 'out' : 'grass') : (rm === 'store' || rm === 'bath' || rm === 'kitchen') ? 'hard' : 'wood'; /* lawn vs front path / porch / sidewalk */ stepSound(kind, run); noise(P.x, P.z, plLevel(), run ? .75 : inS ? .4 : .25) }
   const tg = inS ? cl(FY[1] * (st.z1 - P.z) / (st.z1 - st.z0), 0, FY[1]) : (PY > 1.6 ? FY[1] : 0); PY += (tg - PY) * Math.min(1, dt * 14);
 }
 function pickIT() { let b = null, bs = .74; const ex = P.x, ey = PY + 1.62, ez = P.z, fx = -Math.sin(P.yaw) * Math.cos(P.pitch), fy = Math.sin(P.pitch), fz = -Math.cos(P.yaw) * Math.cos(P.pitch); for (const it of IT) { if (it.l !== plLevel()) continue; const dx = it.x - ex, dy = it.y - ey, dz = it.z - ez, d = Math.hypot(dx, dy, dz); if (d > it.r) continue; const dot = (dx * fx + dy * fy + dz * fz) / d, a0 = Math.acos(Math.min(1, dot)), ang0 = a0 - Math.atan((it.rad || .12) / Math.max(d, .2)), ang = ang0 < 0 ? -10 + a0 : ang0; /* hit = crosshair inside the object's angular size; among hits the most centred wins, otherwise the nearest edge */ if (it.tol !== undefined && ang0 > it.tol) continue; /* small items (key) have a tight aim tolerance */ if (ang < bs && it.lab()) { bs = ang; b = it } } return b }
 /* ---------- main loop ---------- */
 let last = performance.now(), rtT = 0, dkT = 0, lbT = 0, autoT = 0, lapT = 0, frames = 0, fpsT = 0; window.FPS = 0;
 const fl = new T.SpotLight(0xfff0d0, 2.2, 16, .45, .9, 1.6); fl.position.set(.2, -.2, -.1); cam.add(fl); cam.add(fl.target); fl.target.position.set(0, 0, -5); fl.visible = true; fl.intensity = 0; fl.castShadow = false; /* always "visible" (constant light count, no shader recompiles); F toggles its intensity */ // shadows off: the ceiling fixture on the beam axis threw a black disc onto the ceiling
+/* torch atmosphere: faint haze inside the beam (back faces of a cone on the camera, brighter the further the beam travels before hitting
+   something) + world-space dust motes that only light up inside the cone. Both additive, unlit, no extra lights. */
+const BEAM = { on: { value: 0 }, t: { value: 0 }, cp: { value: new T.Vector3() } };
+{ const L = 6.5, R = Math.tan(.42) * L, cg = new T.CylinderGeometry(R, .02, L, 24, 1, true); cg.translate(0, -L / 2, 0); cg.rotateX(Math.PI / 2);
+  const cone = new T.Mesh(cg, new T.ShaderMaterial({ uniforms: { on: BEAM.on }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.BackSide,
+    vertexShader: 'varying vec3 vp;void main(){vec4 m=modelViewMatrix*vec4(position,1.);vp=m.xyz;gl_Position=projectionMatrix*m;}',
+    fragmentShader: 'uniform float on;varying vec3 vp;void main(){float c=dot(normalize(vp),normalize(vec3(-.03,.03,-1.)));float k=smoothstep(.915,.985,c);float d=clamp(-vp.z/6.5,0.,1.);gl_FragColor=vec4(vec3(1.,.93,.8)*k*d*.05*on,1.);}' }));
+  cone.position.set(.2, -.2, -.1); cone.renderOrder = 2; cone.frustumCulled = false; cone.raycast = () => { }; cam.add(cone);
+  const N = 520, B = 5, pa = new Float32Array(N * 3), sa = new Float32Array(N); for (let i = 0; i < N; i++) { pa[i * 3] = Math.random() * B; pa[i * 3 + 1] = Math.random() * B; pa[i * 3 + 2] = Math.random() * B; sa[i] = Math.random() }
+  const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(pa, 3)); dg.setAttribute('seed', new T.BufferAttribute(sa, 1));
+  const dust = new T.Points(dg, new T.ShaderMaterial({ uniforms: { on: BEAM.on, t: BEAM.t, cp: BEAM.cp }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    vertexShader: `uniform float t;uniform vec3 cp;attribute float seed;varying float a;varying vec3 vp;
+      void main(){vec3 dr=vec3(sin(t*.11+seed*40.)*.05,-.012-seed*.01,cos(t*.09+seed*23.)*.05)*t;vec3 w=cp+mod(position+dr-cp,5.)-2.5;
+       vec4 m=modelViewMatrix*vec4(w,1.);vp=m.xyz;a=.4+.6*fract(seed*7.3+t*.05);gl_PointSize=clamp(5./-m.z,.6,4.);gl_Position=projectionMatrix*m;}`,
+    fragmentShader: `uniform float on;varying float a;varying vec3 vp;void main(){vec2 q=gl_PointCoord-.5;float r=1.-smoothstep(.15,.5,length(q));
+      float c=dot(normalize(vp),normalize(vec3(-.03,.03,-1.)));float k=smoothstep(.9,.975,c)*(1.-smoothstep(.6,4.,-vp.z))*smoothstep(.15,.4,-vp.z);
+      gl_FragColor=vec4(vec3(1.,.92,.78)*r*k*a*.55*on,1.);}` }));
+  dust.frustumCulled = false; dust.renderOrder = 3; dust.raycast = () => { }; scene.add(dust); BEAM.dust = dust; BEAM.cone = cone }
 const IRL = new T.PointLight(0xd8ffd8, 0, 14, 1.2); scene.add(IRL);
 const vtmp = new T.Vector3(), Q0 = new T.Quaternion(), Q1 = new T.Quaternion(), M4 = new T.Matrix4();
 /* light budget: every MeshStandardMaterial pixel loops over every active light. Keep a constant small set active (nearest to the rendering camera) */
@@ -108,23 +128,23 @@ function loop(now) {
     if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix() }
     near = (S.pc || S.paused || S.hidden || S.ui || S.seated) ? null : pickIT(); const h = $('#hint'), t = near ? near.lab() : (S.hidden ? '' : ''); h.textContent = t; h.style.display = t && !S.pc ? 'block' : 'none';
     $('#cr').style.display = S.pc || S.hidden ? 'none' : 'block'; $('#hidefx').style.opacity = S.hidden ? 1 : 0; $('#hud').style.display = S.mode !== 'play' ? 'none' : 'block';
-    $('#pchint').style.display = S.pc ? 'block' : 'none'; $('#pchint').textContent = S.pcView === 0 ? 'คลิกที่จอเพื่อใช้งาน   ·   Q / Esc / คลิกขวา: ลุกจากโต๊ะ' : S.pcView === 1 ? 'จอหลัก · คลิกเพื่อใช้งาน พิมพ์ในช่องข้อความได้   ·   Tab: จอกล้อง   ·   Q / คลิกขวา: ถอยกลับ' : 'กล้องวงจรปิด · คลิก ◀ ▶ หรือตัวเลข หรือกดปุ่ม 1–9, 0   ·   Tab: จอหลัก   ·   Q / คลิกขวา: ถอยกลับ';
+    $('#pchint').style.display = S.pc ? 'block' : 'none'; $('#pchint').textContent = S.forceCam ? 'ดูกล้องไว้... กล้องจะตามเขาไปเอง' : S.pcView === 0 ? 'คลิกที่จอเพื่อใช้งาน   ·   Q / Esc / คลิกขวา: ลุกจากโต๊ะ' : S.pcView === 1 ? 'จอหลัก · คลิกเพื่อใช้งาน พิมพ์ในช่องข้อความได้   ·   Tab: จอกล้อง   ·   Q / คลิกขวา: ถอยกลับ' : 'กล้องวงจรปิด · คลิก ◀ ▶ หรือตัวเลข หรือกดปุ่ม 1–9, 0   ·   Tab: จอหลัก   ·   Q / คลิกขวา: ถอยกลับ';
     if (S.pc) pcPointer();
   } else if (S.mode === 'intro') { introTick(dtr); if (INTRO.phase === 4) { $('#hint').textContent = '[E] ลงจากรถ'; $('#hint').style.display = 'block' } else $('#hint').style.display = 'none' }
   else $('#hint').style.display = 'none';
-  lights(); audioTick(dt); loopsTick(); avatarTick(dtr); kcSync();
+  lights(); audioTick(dt); loopsTick(); avatarTick(dtr); if (AV.root) AV.root.updateMatrixWorld(true); /* bones copy this frame's joints (was one frame late -> the driver jittered inside the moving car) */ kcSync(); torchFollow();
   for (const c of CLOCKS) { const m = S.t / 12 + 22 * 60; c.mh.rotation.z = -(m % 60) / 60 * Math.PI * 2; c.hh.rotation.z = -(m / 60 % 12) / 12 * Math.PI * 2 }
   if (ROUTER) ROUTER.userData.leds.forEach((l, i) => l.visible = S.power && !S.laptopUnplugged && Math.random() > .3 * (i % 3));
   if (window.HCAM && !S.laptopUnplugged) HCAM.visible = (now / 700 | 0) % 2 === 0;
   if (TVSCR) TVSCR.material.color.setHex(S.power ? (Math.random() < .5 ? 0x26302a : 0x1e2822) : 0x050505);
   /* CCTV: real cameras in the scene rendered into the CRT (ghost sightings live on layer 1 = cameras only) */
   rtT += dtr; VHS.uniforms.t.value = now / 1000; VHS.uniforms.fl.value *= .9;
-  const camVisible = S.pc ? S.pcView !== 1 : (plLevel() === 1 && roomAt(1, P.x, P.z) === 'comp'); fl.intensity = S.flash ? 2.8 : 0;
-  if (rtT > (S.pc ? (S.pcView === 2 ? (window.FPS > 45 ? 1 / 30 : 1 / 20) : 1 / 12) : .35) && camVisible && (S.mode === 'play' || S.mode === 'menu') && pcOn()) { rtT = 0; const fv = fl.intensity; fl.intensity = 0; IRL.position.copy(CC[S.sel].position); IRL.intensity = S.power ? 0 : 1.8; lightBudget(CC[S.sel].position, 4, 1); /* night-vision: each camera has its own IR illuminator, so the feed still works when the house is dark */ const ai = amb.intensity; amb.intensity = .9; scCam.visible = false; if (LAPTOP) LAPTOP.userData.scr.visible = false; const tc = pnow(); irOn(true); ren.setRenderTarget(RT); ren.render(scene, CC[S.sel]); irOn(false); IRL.intensity = 0; PROF.cctv += pnow() - tc; PROF.nc++; amb.intensity = ai; fl.intensity = fv; scCam.visible = true; if (LAPTOP) LAPTOP.userData.scr.visible = true; ren.setRenderTarget(null) }
+  const camVisible = S.pc ? S.pcView !== 1 : (plLevel() === 1 && roomAt(1, P.x, P.z) === 'comp'); fl.intensity = S.flash ? 2.8 : 0; postM.uniforms.bl.value = (1 - (S.pcK || 0)) * (S.ui === 'epi' ? .45 : 1); /* police strobes would blow out the epilogue */ if (DRW.g) { DRW.a += ((DRW.open ? 1 : 0) - DRW.a) * Math.min(1, dtr * 7); DRW.g.position.z = DRW.z0 + DRW.a * .3 } /* no bloom on the PC screen: white UI must stay readable */ BEAM.on.value += ((fl.intensity > 0 ? 1 : 0) - BEAM.on.value) * Math.min(1, dtr * 12); BEAM.t.value += dtr; BEAM.cp.value.copy(cam.getWorldPosition(BEAM.cp.value));
+  if (rtT > (S.pc ? (S.pcView === 2 ? (window.FPS > 45 ? 1 / 30 : 1 / 20) : 1 / 12) : .35) && camVisible && (S.mode === 'play' || S.mode === 'menu') && pcOn()) { rtT = 0; const fv = fl.intensity, bo = BEAM.on.value; fl.intensity = 0; BEAM.on.value = 0; IRL.position.copy(CC[S.sel].position); IRL.intensity = S.power ? 0 : 1.8; lightBudget(CC[S.sel].position, 4, 1); /* night-vision: each camera has its own IR illuminator, so the feed still works when the house is dark */ const ai = amb.intensity; amb.intensity = .9; scCam.visible = false; if (LAPTOP) LAPTOP.userData.scr.visible = false; const tc = pnow(); irOn(true); ren.setRenderTarget(RT); ren.render(scene, CC[S.sel]); irOn(false); IRL.intensity = 0; PROF.cctv += pnow() - tc; PROF.nc++; amb.intensity = ai; fl.intensity = fv; BEAM.on.value = bo; scCam.visible = true; if (LAPTOP) LAPTOP.userData.scr.visible = true; ren.setRenderTarget(null) }
   lapT += dt; if (lapT > .3 && S.mode === 'play' && plLevel() && roomAt(1, P.x, P.z) === 'bedC' && !S.laptopUnplugged) { lapT = 0; LAPTOP.userData.scr.visible = false; scCam.visible = false; lightBudget(CC[6].position); ren.setRenderTarget(LAPRT); ren.render(scene, CC[6]); LAPTOP.userData.scr.visible = true; scCam.visible = true; ren.setRenderTarget(null) }
-  lbT += dt; if (lbT > .25 && camVisible) { lbT = 0; const to = pnow(); drawOV(now); PROF.ov += pnow() - to } dkT += dt; if (S.pc && dkT > .05 && (D.dirty || D.outN < D.out.length || (D.toast && D.toast.t < Date.now() && !D.toastGone) || Math.floor(S.t / 12) !== D.lastMin)) { dkT = 0; D.dirty = 0; D.lastMin = Math.floor(S.t / 12); if (D.toast && D.toast.t < Date.now()) D.toastGone = 1; if (D.outN < D.out.length) D.outN += 1; const td = pnow(); drawDesk(); PROF.desk += pnow() - td; PROF.nd++ }
+  lbT += dt; if (lbT > .25 && camVisible) { lbT = 0; const to = pnow(); drawOV(now); PROF.ov += pnow() - to } dkT += dt; if (S.pc && dkT > .05 && (D.dirty || (D.guide && (performance.now() / 300 | 0) !== D.gPh) || D.outN < D.out.length || (D.toast && D.toast.t < Date.now() && !D.toastGone) || Math.floor(S.t / 12) !== D.lastMin)) { dkT = 0; D.dirty = 0; D.lastMin = Math.floor(S.t / 12); if (D.toast && D.toast.t < Date.now()) D.toastGone = 1; if (D.outN < D.out.length) D.outN += 1; const td = pnow(); drawDesk(); PROF.desk += pnow() - td; PROF.nd++ }
   const pc = S.pcK > .5; postM.uniforms.t.value = now / 1000; postM.uniforms.ca.value = pc ? .2 : 1; postM.uniforms.gr.value = pc ? .025 : .06;
-  if (S.ui === 'insp') inspectRender(dtr); else { lightBudget(cam.position); const tm = pnow(); ren.setRenderTarget(RTM); ren.render(scene, cam); PROF.main += pnow() - tm; window.RINFO = { calls: ren.info.render.calls, tris: ren.info.render.triangles }; ren.setRenderTarget(null); ren.render(postS, postC) } PROF.f++; PROF.total += pnow() - t0f;
+  if (S.ui === 'insp') inspectRender(dtr); else { lightBudget(cam.position); const tm = pnow(), fp = fpBody(true); ren.setRenderTarget(RTM); ren.render(scene, cam); if (fp) fpBody(false); PROF.main += pnow() - tm; window.RINFO = { calls: ren.info.render.calls, tris: ren.info.render.triangles }; ren.setRenderTarget(null); ren.render(postS, postC) } PROF.f++; PROF.total += pnow() - t0f;
 }
 /* ---------- CRT terminal main menu ---------- */
 const MENU = { items: [['NEW GAME', 'เริ่มเกมใหม่', () => begin('new')], ['CONTINUE', 'เล่นต่อจากที่บันทึกไว้', () => rd('cd4s') && begin('save')], ['OPTIONS', 'ตัวเลือก', () => menuPanel('opt')], ['CREDITS', 'เครดิต', () => menuPanel('cred')], ['QUIT', 'ออกจากเกม', () => menuPanel('quit')]], sel: 0, panel: null };
@@ -132,14 +152,14 @@ function menuRender() { const el = $('#mlist'); el.innerHTML = MENU.items.map((m
   el.querySelectorAll('.mi').forEach(d => { d.onmouseenter = () => { if (MENU.sel === +d.dataset.i) return; MENU.sel = +d.dataset.i; menuHi(); tone(170, .05, 'sine', .04) }; d.onclick = () => { initAudio(); menuFan(); MENU.items[+d.dataset.i][2]() } }) }
 function menuHi() { document.querySelectorAll('#mlist .mi').forEach((d, i) => { d.classList.toggle('on', i === MENU.sel); d.innerHTML = (i === MENU.sel ? '&gt;' : '&nbsp;') + d.innerHTML.slice(d.innerHTML.indexOf(' ')) }) }
 function menuKey(e) { if (MENU.panel) { if (e.code === 'Escape') menuPanel(null); return } if (e.code === 'ArrowDown') MENU.sel = (MENU.sel + 1) % 5; else if (e.code === 'ArrowUp') MENU.sel = (MENU.sel + 4) % 5; else if (e.code === 'Enter') { initAudio(); menuFan(); MENU.items[MENU.sel][2](); return } else return; tone(170, .05, 'sine', .04); menuHi() }
-function menuPanel(id) { MENU.panel = id; document.querySelectorAll('.mp').forEach(p => p.style.display = p.id === 'mp_' + id ? 'block' : 'none'); $('#mlist').style.display = id ? 'none' : 'block'; if (id === 'opt') { $('#o1').value = OPT.sens; $('#o2').value = OPT.res; $('#o3').value = OPT.vol; $('#o4').value = OPT.diff; $('#o5').value = OPT.micMode; $('#o6').value = OPT.micSens } }
+function menuPanel(id) { MENU.panel = id; document.querySelectorAll('.mp').forEach(p => p.style.display = p.id === 'mp_' + id ? 'block' : 'none'); $('#mlist').style.display = id ? 'none' : 'block'; if (id === 'opt') { $('#o1').value = OPT.sens; $('#o2').value = OPT.res; $('#o3').value = OPT.vol; $('#o4').value = OPT.diff; $('#o5').value = OPT.micMode; $('#o6').value = OPT.micSens; $('#o7').value = OPT.fx === 0 ? 0 : 1 } }
 let FAN; function menuFan() { if (FAN || !AC) return; const s = AC.createBufferSource(); s.buffer = NOISEBUF; s.loop = true; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = .7; FAN = AC.createGain(); FAN.gain.value = .05; s.connect(f); f.connect(FAN); FAN.connect(MG); s.start(); const o = AC.createOscillator(); o.frequency.value = 15600; const g = AC.createGain(); g.gain.value = .004; o.connect(g); g.connect(FAN); o.start() }
 function menuStop() { if (FAN) { FAN.gain.setTargetAtTime(0, AC.currentTime, .3) } }
 function bootText() { const lines = ['HALDEN SECURE TERMINAL v2.3', 'ROM BIOS (C) 1998  ...  RAM 65536K OK', 'กำลังเชื่อมต่อเครือข่ายภายในบ้าน 1407 ...', 'พบกล้องวงจรปิด 6 ตัว ... [OK]', 'พบอุปกรณ์ที่ไม่รู้จัก: LAPTOP-7F2 ... [?]', '']; let i = 0; const el = $('#boot'); el.textContent = ''; const iv = setInterval(() => { if (i >= lines.length) { clearInterval(iv); menuRender(); return } el.textContent += lines[i++] + '\n' }, 280) }
 /* ---------- boot ---------- */
 function boot() {
   buildHouse(); setupOfficeDoor(); buildBackKey(); buildExterior(); furnishAll(); buildComputer(); snapSwitches(); navBuild(); NPC = buildIntruder(); GHOST = buildIntruder(); buildAvatar(); kcInit(); extraProps(); GHOST.root.traverse(o => o.layers.set(1)); GHOST.root.visible = false; window.MERGE = mergeStatic(); lights();
-  $('#sv').onclick = () => { OPT.sens = +$('#o1').value; OPT.res = +$('#o2').value; OPT.vol = +$('#o3').value; OPT.diff = $('#o4').value; OPT.micMode = $('#o5').value; OPT.micSens = +$('#o6').value; saveOpt(); setRS(OPT.res); if (MG) MG.gain.value = OPT.vol / 100; menuPanel(null) };
+  $('#sv').onclick = () => { OPT.sens = +$('#o1').value; OPT.res = +$('#o2').value; OPT.vol = +$('#o3').value; OPT.diff = $('#o4').value; OPT.micMode = $('#o5').value; OPT.micSens = +$('#o6').value; OPT.fx = +$('#o7').value; postM.uniforms.fx.value = OPT.fx; saveOpt(); setRS(OPT.res); if (MG) MG.gain.value = OPT.vol / 100; menuPanel(null) };
   document.querySelectorAll('.mback').forEach(b => b.onclick = () => menuPanel(null)); $('#qy').onclick = () => { document.body.innerHTML = '<div style="height:100vh;display:grid;place-items:center;color:#5a8a5a;background:#000;font-family:monospace">SYSTEM HALTED. ปิดแท็บนี้ได้เลย</div>' };
   $('#rs').onclick = e => { e.stopPropagation(); pause(false); if (!locked) lock() }; $('#pause').onclick = e => { if (e.target.id === 'pause' || e.target.tagName === 'H1' || e.target.tagName === 'P') { pause(false); if (!locked) lock() } }; $('#sg').onclick = () => save(); $('#qm').onclick = () => { if (S.chapter <= 3) save(true); restartFrom('menu') };
   $('#goCp').onclick = () => restartFrom('cp'); $('#goNew').onclick = () => restartFrom('new'); $('#goMenu').onclick = () => restartFrom('menu'); $('#em').onclick = () => restartFrom('menu'); $('#eNew').onclick = () => restartFrom('new');
@@ -152,3 +172,5 @@ function boot() {
 window.DBG = { S, get P() { return P }, D, DOORS, IT, COL, ROOMS, AI, MIC, tp: (x, z, l = 0, yaw = 0, pitch = 0) => { P.x = x; P.z = z; PY = FY[l]; P.yaw = yaw; P.pitch = pitch }, get PY() { return PY }, near: () => near && near.lab(), act: () => near && near.act(), vc: (x, y) => { VC.x = x; VC.y = y }, keys, renderInfo: () => ren.info.render, mem: () => ren.info.memory };
 window.DBGLOG = [];
 boot();
+/* the game is a fixed full-screen view: if anything ever scrolls the page (e.g. focus on an off-screen element), snap it back so the HUD is never cut off at the edge */
+addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0) }, { passive: true });

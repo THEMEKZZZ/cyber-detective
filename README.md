@@ -4,7 +4,7 @@ Psychological horror cyber-investigation game and its official website.
 
 - Website: https://themekzzz.github.io/cyber-detective/
 - Play in the browser: https://themekzzz.github.io/cyber-detective/play/
-- Download: `cyber-detective-v9.zip` (unzip, open `index.html` in Chrome or Edge)
+- Download: `cyber-detective-v27.zip` (unzip, open `index.html` in Chrome or Edge)
 
 Created by **Khanchana Pudpuak** (นายครรชนะ ผุดเผือก) — Game Creator / Developer.
 

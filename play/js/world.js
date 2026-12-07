@@ -1,10 +1,28 @@
 /* ---------- exterior: quiet American suburb at dusk (ref: purple/orange sky, white siding houses, sidewalks, path lights, power pole) ---------- */
 const EXT = { spots: {}, pathLights: [], streetLamps: [], trees: [], meter: null, poleWire: null };
 function skyDome() { // sky follows the camera and stays inside the 60 m far plane (the old 90 m dome was clipped -> dark circle)
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'), gd = g.createLinearGradient(0, 0, 0, 256);
-  gd.addColorStop(0, '#15112a'); gd.addColorStop(.3, '#2e2346'); gd.addColorStop(.42, '#5a3452'); gd.addColorStop(.49, '#9a5246'); gd.addColorStop(.52, '#3a2630'); gd.addColorStop(1, '#0c0a0e'); g.fillStyle = gd; g.fillRect(0, 0, 1024, 256);
-  for (let i = 0; i < 420; i++) { const x = rr(0, 1024), y = rr(40, 124), r = rr(3, 13); g.fillStyle = `rgba(${200 + rr(0, 55) | 0},${100 + rr(0, 60) | 0},${85 + rr(0, 40) | 0},${rr(.06, .3) * Math.pow(y / 124, 2)})`; g.beginPath(); g.ellipse(x, y, r * 3, r * .6, 0, 0, 7); g.fill() }
-  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; const m = new T.Mesh(new T.SphereGeometry(48, 32, 16), new T.MeshBasicMaterial({ map: t, side: T.BackSide, fog: false, depthWrite: false, depthTest: false }));
+  // procedural dusk sky: gradient + sunset glow + layered stratus clouds projected onto a cloud plane (no texture-stretch blobs) + faint stars
+  const mat = new T.ShaderMaterial({ uniforms: { t: { value: 0 } }, fog: false, depthWrite: false, depthTest: false, side: T.BackSide,
+    vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 vD;uniform float t;
+    float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+1.),f.x),f.y);}
+    float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*ns(p);p=p*2.07+vec2(1.7,9.2);a*=.5;}return s;}
+    void main(){vec3 d=normalize(vD);float y=d.y,hy=clamp(y,0.,1.);
+     vec3 sun=normalize(vec3(-.8,0.,-.6));float sd=max(dot(normalize(vec3(d.x,0.,d.z)+1e-4),sun),0.);
+     vec3 col=mix(vec3(.6,.3,.25),vec3(.2,.13,.27),smoothstep(0.,.22,hy));col=mix(col,vec3(.06,.05,.13),smoothstep(.18,.75,hy));
+     col+=vec3(.85,.42,.22)*pow(sd,5.)*exp(-hy*6.)*.85;
+     if(y>.004){vec2 uv=d.xz/(y+.06);uv=uv*1.7+vec2(t*.012,t*.004);
+      vec2 su=uv*vec2(.35,1.25);float n=fbm(su+fbm(su*.5)*.8);
+      float cov=smoothstep(.34,.68,n),det=fbm(uv*2.6+3.1);
+      float dens=cov*(.45+.55*det)*smoothstep(.004,.1,y)*(1.-smoothstep(.55,1.,hy)*.5);
+      float glow=clamp(.42*exp(-hy*1.8)+.6*pow(sd,1.5)*exp(-hy*1.3),0.,1.);
+      vec3 cl=mix(vec3(.25,.15,.24),vec3(.9,.47,.34),glow);cl*=.62+.55*det;
+      col=mix(col,cl,clamp(dens,0.,.92));
+      vec2 sp=floor(d.xz/(y+.35)*260.);float st=step(.998,hs(sp))*smoothstep(.25,.7,hy)*(1.-cov);col+=vec3(.8,.82,.9)*st*(.4+.6*hs(sp+1.));}
+     else col=mix(vec3(.22,.13,.13),vec3(.05,.04,.05),smoothstep(0.,.12,-y));
+     gl_FragColor=vec4(col,1.);}` });
+  const m = new T.Mesh(new T.SphereGeometry(48, 48, 24), mat); EXT.skyT = mat.uniforms.t;
   m.renderOrder = -10; m.frustumCulled = false; m.userData.dyn = 1; m.onBeforeRender = (r, sc, c2) => m.position.copy(c2.position); scene.add(m); EXT.sky = m;
 }
 const siding = c => M(tex(64, (g, w) => { g.fillStyle = c; g.fillRect(0, 0, w, w); for (let y = 0; y < w; y += 8) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, y, w, 1); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, y + 1, w, 1) } grain(g, w, w, 260); stains(g, w, w, 5) }));
@@ -96,13 +114,13 @@ function envGround() { const E = envMats();
   /* swap the procedural canvases for photo textures where they read best */
   const sw = (m, t, c) => { m.map = t; if (c !== undefined) m.color.setHex(c); m.needsUpdate = true };
   sw(E.bark, ptx('bark', 1, 2), 0x9a9a9a); sw(E.shingle, ptx('roof', .35), 0xb0b0b0); sw(E.brick, ptx('brick', 1), 0xa8a8a8); sw(E.plank, ptx('siding', 1, 1, Math.PI / 2), 0xb0b0b0);
-  sw(asphalt, ptx('asphalt', .5), 0x8a8a8a); sw(walkM, ptx('concrete', .7), 0x9a9a9a); sw(MAT.conc, ptx('concrete', 1), 0xa0a0a0);
+  usePBR(asphalt, 'asphalt_02', .5, 0x8a8a8a); usePBR(walkM, 'concrete_floor_worn_001', .7, 0x9a9a9a); usePBR(MAT.conc, 'concrete_floor_worn_001', 1, 0xa0a0a0);
   { MAT.roof.map = ptx('roof', .22); MAT.roof.color.setHex(0xb0b0b0); MAT.roof.needsUpdate = true; // our house: shingles, fascia, gutters, corner boards, chimney, shutters
     const top = FY[1] + WH + .12; for (const zz of [-.52, HD + .52]) { bx(HW / 2, top - .05, zz, HW + .84, .2, .05, E.trim, true); bx(HW / 2, top - .14, zz + (zz < 0 ? -.06 : .06), HW + .8, .1, .12, E.gutter, false) }
     for (const [cx, cz] of [[0, 0], [HW, 0], [0, HD], [HW, HD]]) bx(cx + (cx ? .01 : -.01), top / 2, cz + (cz ? .01 : -.01), .16, top, .16, E.trim, false);
     { const ch = bx(HW - 2.2, top + 1.3, HD * .3, .95, 3.0, .95, E.brick, true); ch.geometry = uvBox(Bx(.95, 3.0, .95), .95, 3.0, .95); bx(HW - 2.2, top + 2.85, HD * .3, 1.05, .1, 1.05, MAT.conc, false) }
     const sh = E.shut[0]; for (const [c, w] of [[1.3, 1.4], [4.5, 1.2], [7, 1.4], [8.9, 1.2]]) for (const sd of [-1, 1]) bx(p(c) + sd * (w / 2 + .24), 1.55, HD + .06, .4, 1.36, .05, sh, false) }
-  MAT.grass.map = ptx('lawn', .6); MAT.grass.color.setHex(0x9aa08a); MAT.grass.needsUpdate = true; if (0) tex(128, (g, w) => { g.fillStyle = '#1b2614'; g.fillRect(0, 0, w, w); for (let i = 0; i < 1800; i++) { g.strokeStyle = ['#223018', '#18220f', '#2a381c', '#1e2a12', '#30361c', '#262a14'][i % 6]; const x = rr(0, w), y = rr(0, w); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rr(-1.5, 1.5), y - rr(2, 5)); g.stroke() } for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(70,60,30,.12)'; g.beginPath(); g.ellipse(rr(0, w), rr(0, w), rr(8, 22), rr(6, 14), 0, 0, 7); g.fill() } }); MAT.grass.needsUpdate = true;
+  usePBR(MAT.grass, 'leafy_grass', .75, 0x7a8a6a); if (0) tex(128, (g, w) => { g.fillStyle = '#1b2614'; g.fillRect(0, 0, w, w); for (let i = 0; i < 1800; i++) { g.strokeStyle = ['#223018', '#18220f', '#2a381c', '#1e2a12', '#30361c', '#262a14'][i % 6]; const x = rr(0, w), y = rr(0, w); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rr(-1.5, 1.5), y - rr(2, 5)); g.stroke() } for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(70,60,30,.12)'; g.beginPath(); g.ellipse(rr(0, w), rr(0, w), rr(8, 22), rr(6, 14), 0, 0, 7); g.fill() } }); MAT.grass.needsUpdate = true;
   for (const x of [-36, -8, 20, 46]) { const m = P3(scene, new T.CylinderGeometry(.34, .34, .03, 16), E.manhole, x, .0, 19.4 + rr(-.6, .6)); m.receiveShadow = true }
   for (let x = -48; x < 62; x += 14) for (const z of [16.78, 22.72]) { const gr = P3(scene, Bx(.8, .02, .22), E.manhole, x + rr(-2, 2), .005, z) }
   for (let i = 0; i < 9; i++) { const pw = rr(1.2, 3.5), pd = rr(.8, 2.2), m = P3(scene, Bx(pw, .006, pd), E.patch, rr(-45, 60), .004, rr(17.5, 22)); m.receiveShadow = true } }
@@ -122,23 +140,72 @@ function sedShape(x0, x1, hollow) { const s = new T.Shape(), A = SED.arch, r = S
   if (x1 > 2.5) { s.lineTo(2.63, .38); s.lineTo(2.66, .62); s.quadraticCurveTo(2.65, .8, 2.5, .855) } else s.lineTo(x1, top(x1));
   if (x0 < -2.5) { s.lineTo(-2.48, .88); s.quadraticCurveTo(-2.64, .84, -2.66, .64); s.lineTo(-2.62, .38) } else s.lineTo(x0, top(x0)); s.lineTo(x0, .3); return s }
 function extr(shape, depth, mat, z = 0, bevel = .035) { const g = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -depth / 2 + z); return new T.Mesh(g, mat) }
-function sedan(c, o = {}) { const g = G(), paint = o.paint || sedanPaint(c); WM.chrome = WM.chrome || MC(0xd0d4d8, .18, { metalness: .95 }); WM.rub = WM.rub || MC(0x0f0f10, .92); WM.ww = WM.ww || MC(0xe8e6de, .7);
+/* quad from four corners (glass, windshield) */
+function quadG(a, b, c, d) { const g = new T.BufferGeometry(), P = [...a, ...b, ...c, ...a, ...c, ...d]; g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); g.computeVertexNormals(); return g }
+/* wheel: lathe-turned tyre with rounded shoulders, whitewall band, dished chrome hubcap; spin group inside a steer group */
+function sedWheel(s) { const st = G(), sp = G(); st.add(sp); const R = .36;
+  const tyre = new T.LatheGeometry([[.22, -.115], [.3, -.12], [.34, -.1], [R, -.06], [R, .06], [.34, .1], [.3, .12], [.22, .115]].map(p => new T.Vector2(p[0], p[1])), 26); tyre.rotateX(Math.PI / 2); sp.add(new T.Mesh(tyre, WM.rub));
+  const wwG = new T.RingGeometry(.235, .295, 26); const ww = new T.Mesh(wwG, WM.ww); ww.position.z = s * .121; if (s < 0) ww.rotation.y = Math.PI; sp.add(ww);
+  const cap = new T.LatheGeometry([[0, .02], [.07, .018], [.15, .006], [.2, -.012], [.228, -.02], [.23, -.04]].map(p => new T.Vector2(p[0], p[1])), 22); cap.rotateX(s * Math.PI / 2); const hc = new T.Mesh(cap, WM.chrome); hc.position.z = s * .1; sp.add(hc);
+  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, n = P3(sp, Cy(.012, .02, 6), WM.grill, Math.cos(a) * .065, Math.sin(a) * .065, s * .118, Math.PI / 2) }
+  const rim = new T.Mesh(new T.CylinderGeometry(.22, .22, .2, 20, 1, true), WM.grill); rim.rotation.x = Math.PI / 2; sp.add(rim); return st }
+/* ---------- the sedan (rebuilt): solid lower body with wheel arches, black wheel-well liners and floor pan, a real greenhouse
+   (painted window frame with window openings, flush side glass, raked windshield + backlight, thick roof with drip rails),
+   door shut-lines, flush chrome handles, belt/rocker/arch chrome, grille with quad lamps in bezels, wraparound tail lamps,
+   bumpers with rubber strips, door mirrors on stalks, seats + dash + wheel visible through the glass, and spinning/steering wheels.
+   Front = +x, length 5.4, width 1.9. Options: hollow (our car: open cabin + hinged driver door), glass, paint. ---------- */
+function sedan(c, o = {}) { const g = G(), paint = o.paint || sedanPaint(c); WM.chrome = WM.chrome || MC(0xd8dbde, .3, { metalness: .55 }); /* no env map: high metalness rendered near-black */ WM.rub = WM.rub || MC(0x0f0f10, .92); WM.ww = WM.ww || MC(0xe8e6de, .7);
   WM.tail = WM.tail || new T.MeshBasicMaterial({ color: 0x7a1410 }); WM.lamp = WM.lamp || new T.MeshBasicMaterial({ color: 0xd8d4c0 }); WM.grill = WM.grill || MC(0x141516, .5, { metalness: .6 });
-  const glass = o.glass || (WM.glass2 = WM.glass2 || new T.MeshStandardMaterial({ color: 0x1c2630, roughness: .08, metalness: .9, transparent: true, opacity: .78 })), W = SED.W - .08;
+  WM.amber = WM.amber || new T.MeshBasicMaterial({ color: 0x7a4a12 }); WM.blk = WM.blk || MC(0x070708, .98, { side: T.DoubleSide }); WM.int = WM.int || MC(0x24201c, .9); WM.seat = WM.seat || MC(0x3b3029, .85);
+  const glass = o.glass || (WM.glass2 = WM.glass2 || new T.MeshStandardMaterial({ color: 0x1c2630, roughness: .08, metalness: .9, transparent: true, opacity: .78, side: T.DoubleSide })), W = SED.W - .08, W2 = W / 2 + .035, zc = W / 2 - .1;
   if (o.hollow) { // our car: open cabin so the interior is visible through the glass
-    g.add(extr(sedShape(1.0, 2.66), W, paint)); g.add(extr(sedShape(-2.66, -1.0), W, paint)); { const sp = extr(sedShape(-1.0, 1.0), .05, paint, W / 2 - .02, .015); g.add(sp); g.add(extr(sedShape(-1.0, -.05), .05, paint, -(W / 2 - .02), .015));
-      const dp = G(); dp.position.set(1.0, 0, -(W / 2 - .02)); dp.userData.dyn = 1; const dm = extr(sedShape(-.05, 1.0), .05, paint, 0, .015); dm.geometry.translate(-1.0, 0, 0); dp.add(dm); g.add(dp); g.userData.door = dp } /* driver door hinged at its front edge so it can swing open in the exit cutscene */
+    g.add(extr(sedShape(1.0, 2.66), W, paint)); g.add(extr(sedShape(-2.66, -1.0), W, paint)); { g.add(extr(sedShape(-1.0, 1.0), .05, paint, W / 2 - .02, .015)); g.add(extr(sedShape(-1.0, -.05), .05, paint, -(W / 2 - .02), .015));
+      const dp = G(); dp.position.set(1.0, 0, -(W / 2 - .02)); dp.userData.dyn = 1; const dm = extr(sedShape(-.05, 1.0), .05, paint, 0, .015); dm.geometry.translate(-1.0, 0, 0); dp.add(dm);
+      P3(dp, Bx(.14, .025, .012), WM.chrome, -.2, .8, -.045); { const fz = .0, f = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0), m = P3(dp, Bx(L, .035, .03), paint, (x0 + x1) / 2 - 1.0, (y0 + y1) / 2, fz); m.rotation.z = Math.atan2(y1 - y0, x1 - x0) };
+        /* frameless hardtop door (era-correct): no window frame of its own */ P3(dp, Bx(1.0, .5, .012), WM.int, -.5, .66, .04); P3(dp, Bx(.55, .05, .07), WM.int, -.48, .74, .07) } /* inner door card + armrest */
+      g.add(dp); g.userData.door = dp } /* driver door hinged at its front edge so it can swing open in the exit cutscene */
   } else g.add(extr(sedShape(-2.66, 2.66), W, paint));
-  const gh = new T.Shape(); gh.moveTo(1.08, .93); gh.lineTo(.3, 1.44); gh.lineTo(-.95, 1.44); gh.lineTo(-1.52, .93); gh.lineTo(1.08, .93); g.add(extr(gh, W - .2, glass, 0, .02));
-  const rf = new T.Shape(); rf.moveTo(.32, 1.43); rf.lineTo(-.97, 1.43); rf.lineTo(-.95, 1.48); rf.lineTo(.3, 1.48); g.add(extr(rf, W - .14, paint, 0, .02));
-  for (const s of [-1, 1]) { const z = s * (W / 2 - .09); for (const [x0, y0, x1, y1] of [[1.08, .93, .3, 1.44], [-.95, 1.44, -1.52, .93]]) { const l = Math.hypot(x1 - x0, y1 - y0), p = P3(g, Bx(.07, l, .06), paint, (x0 + x1) / 2, (y0 + y1) / 2, z); p.rotation.z = Math.atan2(x0 - x1, y1 - y0) } P3(g, Bx(.08, .5, .06), paint, -.32, 1.18, z) } // A, C and B pillars
-  for (const s of [-1, 1]) { P3(g, Bx(4.9, .03, .02), WM.chrome, 0, .72, s * (W / 2 + .045)); P3(g, Bx(2.5, .022, .02), WM.chrome, -.22, .935, s * (W / 2 - .085)); P3(g, Bx(.16, .03, .03), WM.chrome, .35, .82, s * (W / 2 + .05)); P3(g, Bx(.16, .03, .03), WM.chrome, -.75, .82, s * (W / 2 + .05)) } // trim, handles
-  for (const x of [2.72, -2.72]) P3(g, RG(.16, .17, 1.98, .06), WM.chrome, x, .43, 0); // bumpers
-  P3(g, Bx(.05, .22, 1.02), WM.grill, 2.66, .62, 0); for (let k = 0; k < 4; k++) P3(g, Bx(.02, .012, 1.0), WM.chrome, 2.69, .54 + k * .055, 0); P3(g, Bx(.03, .26, .03), WM.chrome, 2.69, .62, 0);
-  for (const s of [-1, 1]) { for (const z of [.6, .79]) { P3(g, Cy(.072, .04, 14), WM.chrome, 2.66, .66, s * z, 0, 0, Math.PI / 2); P3(g, Cy(.06, .045, 14), WM.lamp, 2.67, .66, s * z, 0, 0, Math.PI / 2) } P3(g, Bx(.04, .24, .16), WM.tail, -2.67, .64, s * .74); P3(g, Bx(.035, .06, .1), WM.lamp, -2.67, .5, s * .74) }
-  for (const s of [-1, 1]) { const m = P3(g, Bx(.12, .07, .05), WM.chrome, .9, 1.0, s * (W / 2 + .07)); P3(g, Cy(.012, .07, 6), WM.chrome, .9, .96, s * (W / 2 + .03)) } // mirrors
-  for (const [wx, wz] of [[1.55, 1], [-1.55, 1], [1.55, -1], [-1.55, -1]]) { const z = wz * (SED.W / 2 - .07); P3(g, Cy(.37, .24, 20), WM.rub, wx, .37, z, Math.PI / 2); const ww = new T.Mesh(new T.TorusGeometry(.26, .045, 6, 20), WM.ww); ww.position.set(wx, .37, z + wz * .12); g.add(ww); P3(g, Cy(.19, .02, 16), WM.chrome, wx, .37, z + wz * .125, Math.PI / 2); P3(g, Cy(.05, .03, 10), WM.chrome, wx, .37, z + wz * .14, Math.PI / 2) }
-  return g }
+  // underside: floor pan + wheel-well liners (no painted tunnel or see-through under the arches)
+  P3(g, Bx(5.0, .05, W - .12), WM.blk, 0, .29, 0); for (const ax of [1.55, -1.55]) { const lg = new T.CylinderGeometry(.47, .47, W - .04, 20, 1, true, Math.PI / 2, Math.PI); lg.rotateX(Math.PI / 2); P3(g, lg, WM.blk, ax, .37, 0) }
+  // greenhouse: frame with two window openings per side, flush glass, windshield, backlight, roof
+  const A0 = [1.1, .93], A1 = [.34, 1.42], C1 = [-.92, 1.42], C0 = [-1.56, .93];
+  const fr = new T.Shape(); fr.moveTo(...A0); fr.lineTo(...A1); fr.lineTo(...C1); fr.lineTo(...C0); fr.lineTo(...A0);
+  const w1 = [[.98, .975], [.33, 1.375], [-.27, 1.375], [-.27, .975]], w2 = [[-.37, .975], [-.37, 1.375], [-.9, 1.375], [-1.43, .975]], sh = pts => { const h = new T.Path(); h.moveTo(...pts[0]); for (const q of pts.slice(1)) h.lineTo(...q); h.lineTo(...pts[0]); return h };
+  fr.holes.push(sh(w1), sh(w2)); const glS = pts => { const q = new T.Shape(); q.moveTo(...pts[0]); for (const v of pts.slice(1)) q.lineTo(...v); return new T.ShapeGeometry(q) };
+  for (const sd of [-1, 1]) { const fg = new T.ExtrudeGeometry(fr, { depth: .04, bevelEnabled: true, bevelThickness: .012, bevelSize: .012, bevelSegments: 1 }); fg.translate(0, 0, sd > 0 ? zc - .04 : -zc); g.add(new T.Mesh(fg, paint));
+    for (const w of [w1, w2]) { if (o.hollow && sd < 0 && w === w1) continue; /* driver's window rolled down */ const m = new T.Mesh(glS(w), glass); m.position.z = sd * (zc - .02); if (sd < 0) m.scale.z = -1; g.add(m) } }
+  const zg = zc - .03; g.add(new T.Mesh(quadG([A0[0], A0[1], -zg], [A1[0], A1[1] - .01, -zg], [A1[0], A1[1] - .01, zg], [A0[0], A0[1], zg]), glass)); g.add(new T.Mesh(quadG([C0[0], C0[1], zg], [C1[0], C1[1] - .01, zg], [C1[0], C1[1] - .01, -zg], [C0[0], C0[1], -zg]), glass));
+  for (const sd of [-1, 1]) { const rw = new T.Mesh(new T.CylinderGeometry(.012, .012, Math.hypot(A1[0] - A0[0], A1[1] - A0[1]), 5), WM.blk); rw.position.set((A0[0] + A1[0]) / 2, (A0[1] + A1[1]) / 2, sd * (zg - .005)); rw.rotation.z = Math.atan2(A0[0] - A1[0], A1[1] - A0[1]); g.add(rw) } // windshield rubber
+  P3(g, RG(1.32, .055, zc * 2 + .03, .025), paint, (A1[0] + C1[0]) / 2, 1.445, 0); for (const sd of [-1, 1]) P3(g, Bx(1.3, .014, .014), WM.chrome, (A1[0] + C1[0]) / 2, 1.418, sd * (zc + .012)); // roof + drip rails
+  P3(g, Bx(.05, .012, zc * 2 - .1), WM.chrome, A0[0] + .02, .938, 0); // windshield base trim
+  // body detailing
+  for (const sd of [-1, 1]) { const z = sd * W2;
+    if (!o.hollow) for (const x of [1.02, -.32, -1.03]) P3(g, Bx(.007, x === 1.02 ? .5 : .55, .006), WM.blk, x, x === 1.02 ? .66 : .645, z); // door shut-lines
+    else if (sd > 0) for (const x of [1.0, -.32, -1.03]) P3(g, Bx(.007, .55, .006), WM.blk, x, .645, z);
+    if (!(o.hollow && sd < 0)) P3(g, Bx(.14, .025, .012), WM.chrome, .82, .8, z + sd * .005); P3(g, Bx(.14, .025, .012), WM.chrome, -.5, .8, z + sd * .005); // handles
+    /* body side, rocker and belt chrome (a touch thicker so they do not break up into dashes). On our car's driver side the part over
+       the door lives on the hinged door, so nothing is left floating in the air when the door swings open */
+    const strip = (x0, x1, y, h, d, zz) => { const dp = o.hollow && sd < 0 && g.userData.door, D0 = -.05, D1 = 1.0; if (!dp || x1 <= D0 || x0 >= D1) { P3(g, Bx(x1 - x0, h, d), WM.trim, (x0 + x1) / 2, y, zz); return }
+      if (x0 < D0) P3(g, Bx(D0 - x0 - .01, h, d), WM.trim, (x0 + D0 - .01) / 2, y, zz); if (x1 > D1) P3(g, Bx(x1 - D1 - .01, h, d), WM.trim, (x1 + D1 + .01) / 2, y, zz);
+      const a0 = Math.max(x0, D0), a1 = Math.min(x1, D1); P3(dp, Bx(a1 - a0, h, d), WM.trim, (a0 + a1) / 2 - dp.position.x, y, zz - dp.position.z) };
+    WM.trim = WM.trim || MC(0xb9bdc2, .45, { metalness: .5 }); strip(-2.43, 2.43, .72, .03, .014, z + sd * .008); strip(-1.05, 1.05, .345, .034, .014, z + sd * .008); strip(-1.56, 1.1, .958, .02, .02, sd * (W / 2 + .025));
+    for (const ax of [1.55, -1.55]) { const lip = new T.Mesh(new T.TorusGeometry(.47, .013, 4, 18, Math.PI), WM.chrome); lip.position.set(ax, .37, z); g.add(lip) } // arch lips
+    const mg = G(); P3(mg, Cy(.012, .09, 6), WM.chrome, 0, .045, 0); P3(mg, RG(.15, .085, .05, .025), WM.chrome, -.02, .11, sd * .025); mg.position.set(1.0, .94, sd * (W / 2 + .03)); g.add(mg) } // door mirrors
+  // front: grille housing, quad lamps in bezels, parking lamps, hood ornament
+  P3(g, Bx(.05, .22, 1.06), WM.grill, 2.655, .62, 0); for (let k = -4; k <= 4; k++) P3(g, Bx(.015, .2, .012), WM.chrome, 2.685, .62, k * .1); P3(g, Bx(.02, .016, 1.06), WM.chrome, 2.69, .735, 0); P3(g, Bx(.02, .016, 1.06), WM.chrome, 2.69, .505, 0);
+  for (const sd of [-1, 1]) { P3(g, Bx(.04, .2, .42), WM.grill, 2.655, .64, sd * .695); for (const z of [.6, .79]) { P3(g, Cy(.078, .035, 16), WM.chrome, 2.672, .64, sd * z, 0, 0, Math.PI / 2); P3(g, Cy(.062, .04, 16), WM.lamp, 2.676, .64, sd * z, 0, 0, Math.PI / 2) } P3(g, Bx(.025, .045, .2), WM.amber, 2.805, .43, sd * .62) }
+  P3(g, Cy(.012, .06, 6), WM.chrome, 2.42, .9, 0);
+  // rear: wraparound tail lamps with chrome surrounds, reverse lamps, trunk lock
+  for (const sd of [-1, 1]) { P3(g, Bx(.025, .22, .6), WM.chrome, -2.655, .65, sd * .6); P3(g, Bx(.03, .19, .56), WM.tail, -2.665, .65, sd * .6); P3(g, Bx(.03, .06, .1), WM.lamp, -2.668, .65, sd * .2); P3(g, Bx(.18, .19, .02), WM.tail, -2.56, .65, sd * W2) }
+  P3(g, Cy(.025, .02, 10), WM.chrome, -2.665, .8, 0, 0, 0, Math.PI / 2);
+  for (const x of [2.72, -2.72]) { P3(g, RG(.16, .17, 1.98, .06), WM.chrome, x, .43, 0); P3(g, Bx(.02, .035, 1.9), WM.rub, x + Math.sign(x) * .081, .43, 0) } // bumpers + rubber strips
+  // cabin seen through the glass (our car brings its own detailed interior)
+  if (!o.hollow) { P3(g, Bx(.3, .14, zc * 2 - .1), WM.int, .85, 1.0, 0); P3(g, new T.TorusGeometry(.17, .018, 5, 16), WM.int, .62, 1.08, -.38, 0, Math.PI / 2); for (const x of [-.18, -1.2]) { P3(g, Bx(.14, .44, zc * 2 - .14), WM.seat, x, 1.12, 0, 0, 0, .12) } }
+  // wheels: steer group (front only turns) -> spin group
+  const wheels = []; for (const [wx, wz] of [[1.55, 1], [-1.55, 1], [1.55, -1], [-1.55, -1]]) { const w = sedWheel(wz); w.position.set(wx, .37, wz * (W / 2 - .16)); g.add(w); wheels.push({ st: w, sp: w.children[0], front: wx > 0 }) }
+  g.userData.wheels = wheels; return g }
+/* roll the wheels from how far the car moved; steer the fronts */
+function sedRoll(c, steer = 0) { const ws = c && c.userData && c.userData.wheels; if (!ws) return; const p = c.position, l = c.userData.lp; if (l) { const fx = Math.cos(c.rotation.y), fz = -Math.sin(c.rotation.y), d = (p.x - l.x) * fx + (p.z - l.z) * fz; for (const w of ws) { w.sp.rotation.z -= d / .36; if (w.front) w.st.rotation.y = steer } } c.userData.lp = p.clone() }
 function car(x, z, ry, c) { const g = sedan(c); const across = Math.abs(Math.sin(ry)) > .5; furn(g, x, 0, z, ry, 0, across ? 1.95 : 5.4, across ? 5.4 : 1.95); return g }
 function mailbox(x, z, num, ry = 0) { const g = G(); P3(g, Bx(.08, 1.05, .08), MAT.woodM, 0, .52, 0); P3(g, RG(.22, .24, .48, .1), MC(0x1c2a3a, .5, { metalness: .4 }), 0, 1.15, 0); P3(g, new T.PlaneGeometry(.3, .1), M(tex(64, (c, s) => { c.fillStyle = '#e8e2d0'; c.fillRect(0, 0, s, s); c.fillStyle = '#111'; c.font = 'bold 34px monospace'; c.fillText(num, 2, 44) }, 32)), .115, 1.15, 0, 0, Math.PI / 2); furn(g, x, 0, z, ry, 0, .2, .2); return g }
 /* one neighbour lot: driveway, front path, mailbox, picket fence, a tree or two, sometimes a car in the driveway (side: 1 = our side of the street, -1 = across) */
@@ -183,7 +250,7 @@ function buildExterior() {
 }
 function extTick(dt, now) {
   for (const t of EXT.trees) { t.c.rotation.z = Math.sin(now / 1900 + t.ph) * .02; t.c.rotation.x = Math.sin(now / 2300 + t.ph) * .015 }
-  if (EXT.sky) EXT.sky.rotation.y += dt * .002;
+  if (EXT.sky) { EXT.sky.rotation.y += dt * .002; if (EXT.skyT) EXT.skyT.value += dt }
   EXT.streetLamps.forEach((s, i) => { let on = 1; if (i === 0 && S.lampFlicker > 0) on = Math.random() < .5 ? 1 : 0; if (s.L) s.L.intensity = s.base * on; s.lm.color.setHex(on ? 0xffb060 : 0x2a1a0a); if (s.halo) s.halo.visible = !!on });
   for (const k in EXT.spots) { const s = EXT.spots[k]; s.t = Math.max(0, s.t - dt); s.L.intensity = s.t > 0 ? 4.5 : 0; s.lens.material.color.setHex(s.t > 0 ? 0xffffff : 0x202020) }
   for (const b of EXT.pathLights) b.visible = S.power;

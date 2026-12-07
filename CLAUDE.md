@@ -12,7 +12,7 @@ The owner writes in Thai. Reply in Thai. Keep reports short and honest.
 | `test/` | **Latest tested build** (same layout as `play/`, `noindex`). Public test link: https://themekzzz.github.io/cyber-detective/test/ |
 | `play/` | **The released game** (what the website links to). `play/index.html` + `play/js/*.js`, three.js libs in `play/lib/`, models as base64 JS in `play/models/` (GLB → `glb(name)`, Kenney FBX → `models/kenney/character.js`), textures in `play/tex/`, credits in `play/CREDITS.md`. |
 | `index.html` | Official website (single file: CSS + JS + TH/EN dictionary `translations` near the bottom). Assets in `shots/`, `cctv/`, `video/`. |
-| `cyber-detective-v9.zip` | Downloadable game build linked from the website. Rebuild it from `play/` when the game changes. |
+| `cyber-detective-v27.zip` | Downloadable game build linked from the website. Rebuild with `python3 tools/build_zip.py <ver>` (embeds sfx as base64 for file://). | |
 | `tools/tests/` | Playwright scripts: `story.js` = full scripted playthrough (~78 checks), `v8.js` = targeted checks. |
 | `sitemap.xml`, `.nojekyll` | GitHub Pages / SEO. |
 

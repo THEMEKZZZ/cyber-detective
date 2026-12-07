@@ -33,6 +33,8 @@ bed_a = max(0, first - 30)
 bed_b = min(len(meta), opened + 150)
 print('bed window', bed_a, bed_b, 'opened at', opened)
 
+# CCTV walk-up: the stretch where he is on screen (set after looking at the frames)
+CC_A, CC_B = int(os.environ.get('CC_A', 60)), int(os.environ.get('CC_B', 200))
 plan, marks = [], {}
 def add(name, seg):
     marks[name] = len(plan); plan.append(seg)
@@ -48,10 +50,12 @@ add('living', (frames('living', 0, 72), vid()))
 add('pc', (frames('pc', 0, 100), vid(lt=('สืบจากหลักฐานดิจิทัล', 'CYBER FORENSICS · CCTV · CASE FILES'))))
 add('c2', card_seg([('EVERY SECRET HAS A PRICE.', 'en')], 56))
 add('c3', card_seg([('แล้วไฟก็ดับ', 'th')], 50))
+add('cctv', (frames('cctv', CC_A, CC_B), vid(lt=('เขากำลังเดินมาที่ประตูหน้าบ้าน', 'CCTV · UPS BACKUP POWER'))))
 add('hall', (frames('hall', 0, 150), vid(dark=.82, lt=('เขาอยู่ในบ้าน', 'INTRUDER · UPSTAIRS'))))
 add('ward', (frames('ward', 50, 110), vid(dark=.9)))
-add('bed', (frames('bed', 13, 132), vid(subs=sub[13:132])))
-add('bed2', (frames('bed', 180, 345), vid(subs=sub[180:345])))
+B1 = max(0, first - 12); B2 = opened - 80
+add('bed', (frames('bed', B1, B1 + 120), vid(subs=sub[B1:B1 + 120])))
+add('bed2', (frames('bed', B2, B2 + 170), vid(subs=sub[B2:B2 + 170])))
 add('police', (frames('epi0', 0, 120), vid()))
 add('lawn', (frames('epi1', 10, 110), vid()))
 add('crane', (frames('epi6', 0, 100), vid()))
@@ -67,14 +71,17 @@ st = lambda name: starts[marks[name]] / FPS
 print({k: round(st(k), 2) for k in marks}, 'duration', round(dur, 2))
 
 n = render(plan, 'out_trailer', xf=XF)
-open_t = st('bed2') + (opened - 180) / FPS
+open_t = st('bed2') + (opened - B2) / FPS
 tl = {'duration': dur,
       'music': [[0, st('c3')], [st('police'), dur]],
       'dark': [[st('c3'), st('police')]],
       'impacts': [st('c1') + .15, st('c2') + .15, st('c3') + .1, st('end') + .2],
       'risers': [[st('c2') - 3.0, st('c2') + .1]],
       'heart': [st('hall') + .5, open_t - .3],
-      'stings': [open_t]}
+      'stings': [open_t],
+      # recorded game sound effects (the creator's ElevenLabs files) laid under the matching shots: [time, file, gain]
+      'sfx': [[st('c3') + .05, 'power_down', .45], [st('cctv') + .4, 'step_intruder_1', .5], [st('cctv') + 1.3, 'step_intruder_2', .5], [st('cctv') + 2.2, 'step_intruder_3', .45],
+              [st('ward') + .3, 'breath_hold', .35], [open_t - .25, 'wardrobe_open', .6], [st('police') + .2, 'siren_far', .32], [st('exit') + .3, 'car_door_close', .5]]}
 json.dump(tl, open('timeline.json', 'w'))
 json.dump({k: round(st(k), 2) for k in marks}, open('marks.json', 'w'))
 subprocess.run(['python3', 'make_audio.py', 'timeline.json', 'trailer.wav'], check=True)
